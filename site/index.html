@@ -89,10 +89,17 @@
           </select>
         </label>
         <label>
+          Policy coverage
+          <select id="citedSelect">
+            <option value="all">All institutions</option>
+            <option value="yes">Policy-audited (Tier 2/3)</option>
+          </select>
+        </label>
+        <label>
           Sort by
           <select id="sortSelect">
-            <option value="score">Overall Score (0–100)</option>
             <option value="public">Public Hygiene Score (Tier 1 %)</option>
+            <option value="score">Verified Overall Score (0–100)</option>
             <option value="assets">Total Assets (largest first)</option>
             <option value="login">Login &amp; MFA Score</option>
             <option value="email">Email Anti-Phishing Score</option>
@@ -234,7 +241,6 @@
     </div>
   </footer>
 
-  <script src="/scoring.js"></script>
   <script src="/url-state.js"></script>
   <script src="/ai-copy.js"></script>
   <script src="/app.js"></script>

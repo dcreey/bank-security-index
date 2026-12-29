@@ -209,10 +209,33 @@ test('Weakest-link cap limits phishing-resistant bank with non-disableable SMS f
   input.policy.claims.canDisableSmsFallback.value = false;
   const res = scoring.scoreBank(input);
   assert.equal(res.areas.login.score, 15);
-  assert.equal(res.uncappedScore, 85); // 15 login + 20 rec + 18 email + 16 web + 8 ob + 8 disc = 85
+  assert.equal(res.areas.login.rawScore, 20);
+  assert.equal(res.uncappedScore, 90); // 20 loginRaw + 20 rec + 18 email + 16 web + 8 ob + 8 disc = 90
   assert.equal(res.score, 75);
   assert.ok(res.capsApplied.some((c) => c.id === 'weak-fallback-cap'));
   assert.equal(res.strictestEnforceableStatus, 'weak');
+});
+
+test('Verified phishing-resistant bank with weak fallback disabled has no MFA gap text and unpaid VDPs do not earn bounty credit', () => {
+  const input = perfectInput();
+  input.feeds.discloseIo = null;
+  input.feeds.bountyTargets = { programName: 'Unpaid VDP', offersBounty: false, sourceUrl: 'https://hackerone.com/test', fetchedDate: '2026-12-29' };
+  const res = scoring.scoreBank(input);
+  assert.equal(res.gapSummary.includes('No strong MFA methods are documented yet'), false);
+  assert.equal(res.areas.disclosure.checks[1].points, 3); // VDP listed
+  assert.equal(res.areas.disclosure.checks[2].points, 0); // unpaid VDP gets 0 bounty/safe-harbor pts
+  assert.equal(res.areas.disclosure.checks[2].status, 'unverified');
+});
+
+test('Placeholder user@example.com security.txt gets 0 pts and Passkeys Directory requires documentation URL', () => {
+  const input = perfectInput();
+  input.feeds.discloseIo = null;
+  input.feeds.passkeysDirectory.documentation = null;
+  input.scan.wellKnown.securityTxt = { present: true, valid: false, contacts: ['user@example.com'], policy: 'https://examplebank.test/sec' };
+  const res = scoring.scoreBank(input);
+  assert.equal(res.bestFactor, 'none-documented');
+  assert.equal(res.areas.disclosure.checks[0].points, 0);
+  assert.equal(res.areas.disclosure.checks[1].points, 0);
 });
 
 test('SMS-only bank is capped at 70/100 even with perfect recovery, email, web, open banking, and disclosure', () => {

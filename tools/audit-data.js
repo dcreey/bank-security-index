@@ -18,6 +18,7 @@ const MD = process.argv.includes('--md');
 
 function runAudit() {
   const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/roster.json'), 'utf8'));
+  const overrides = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/overrides.json'), 'utf8')).overrides || {};
   const feeds = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/feeds.json'), 'utf8'));
   const scans = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/passive-scans.json'), 'utf8'));
   const policies = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/policies.json'), 'utf8'));
@@ -32,12 +33,15 @@ function runAudit() {
   const doms = Object.values(scans.domains || {});
   const nDoms = doms.length;
 
-  // 1. Roster completeness & domain hygiene
+  // 1. Roster completeness, domain hygiene & override integrity
   if (banks.length < 7000) fail(`Institution count dropped below 7,000 (${banks.length}); possible FDIC or NCUA fetch outage`);
   if ((index.stats.fdicBankCount || 0) < 3500) fail(`FDIC bank count dropped below 3,500 (${index.stats.fdicBankCount})`);
   if ((index.stats.ncuaCreditUnionCount || 0) < 3000) fail(`NCUA credit union count dropped below 3,000 (${index.stats.ncuaCreditUnionCount})`);
   const badDomains = roster.banks.filter((b) => /^w{2,4}\./i.test(b.domain) || !b.domain.includes('.') || /\s/.test(b.domain));
   if (badDomains.length) fail(`${badDomains.length} malformed domains in roster: ${badDomains.slice(0, 5).map((b) => b.domain).join(', ')}`);
+  const rosterIds = new Set(roster.banks.map((b) => b.id));
+  const orphanOverrides = Object.keys(overrides).filter((id) => !rosterIds.has(id));
+  if (orphanOverrides.length) fail(`${orphanOverrides.length} orphaned key(s) in data/overrides.json not in roster: ${orphanOverrides.join(', ')}`);
 
   // 2. Policy citation integrity
   const policyErrs = validatePolicies(policies);
@@ -60,19 +64,27 @@ function runAudit() {
   if (pct(headersObserved, nDoms) < 70) warn(`HTTPS 2xx/3xx homepage observation rate is ${pct(headersObserved, nDoms)}% (${nDoms - headersObserved} domains returned WAF 403 or errored)`);
   if (pct(chgPwdCount, nDoms) > 5) fail(`/.well-known/change-password matched ${chgPwdCount}/${nDoms} (${pct(chgPwdCount, nDoms)}%) — likely catch-all redirect false positives`);
 
-  // 4. Open-feed sanity checks (ensure bounty-targets has no vendor subdomains)
+  // 4. Open-feed floor & sanity checks (guard against silent upstream API breakage or vendor-subdomain matches)
+  const feedVals = Object.values(feeds.banks || {});
+  const twofaMatched = feedVals.filter((fb) => fb.twofaDirectory && Array.isArray(fb.twofaDirectory.methods) && fb.twofaDirectory.methods.length).length;
+  const discloseMatched = feedVals.filter((fb) => fb.discloseIo).length;
+  const preloadMatched = feedVals.filter((fb) => fb.hstsPreload && fb.hstsPreload.preloaded).length;
+  if (twofaMatched < 30) fail(`2FA Directory match count dropped unexpectedly low (${twofaMatched})`);
+  if (discloseMatched < 10) fail(`disclose.io match count dropped unexpectedly low (${discloseMatched})`);
+  if (preloadMatched < 500) fail(`Chromium HSTS Preload match count dropped unexpectedly low (${preloadMatched})`);
+
   let vendorBountySubdomains = 0;
-  for (const fb of Object.values(feeds.banks || {})) {
+  for (const fb of feedVals) {
     if (fb.bountyTargets && Array.isArray(fb.bountyTargets.matchedDomains)) {
       for (const m of fb.bountyTargets.matchedDomains) {
         const clean = m.toLowerCase().replace(/^https?:\/\//, '').split(/[/?#]/)[0].replace(/^\*\./, '').replace(/^www\./, '');
-        if (clean.split('.').length > 2 && !/\.(?:com\.pr|co\.uk|us\.com)$/.test(clean)) vendorBountySubdomains++;
+        if (clean.split('.').length > 2 && !/\.(?:com\.pr|co\.uk|us\.com)$/.test(clean) && !fb.bountyTargets.programName) vendorBountySubdomains++;
       }
     }
   }
-  if (vendorBountySubdomains > 0) fail(`Detected ${vendorBountySubdomains} non-apex vendor subdomains in bounty-targets-data matches`);
+  if (vendorBountySubdomains > 0) fail(`Detected ${vendorBountySubdomains} unattributed non-apex vendor subdomains in bounty-targets-data matches`);
 
-  // 5. Shared-domain score consistency (charters on the exact same consumer domain should not diverge unless overridden)
+  // 5. Shared-domain score consistency (ignore intentional charter-scoped policies.json allowlists)
   const byDom = new Map();
   for (const b of banks) {
     if (!byDom.has(b.domain)) byDom.set(b.domain, []);
@@ -81,10 +93,12 @@ function runAudit() {
   let sharedDivergences = 0;
   for (const [dom, list] of byDom) {
     if (list.length < 2) continue;
+    const polEntry = policies.byDomain && policies.byDomain[dom];
+    if (polEntry && Array.isArray(polEntry.charters)) continue; // intentional charter-specific retail policy scoping
     const scores = new Set(list.map((b) => b.score));
     if (scores.size > 1) {
       sharedDivergences++;
-      warn(`Shared domain ${dom} has differing charter scores: ${list.map((b) => `${b.cert}=${b.score}`).join(', ')}`);
+      warn(`Shared domain ${dom} has differing charter scores: ${list.map((b) => `${b.id}=${b.score}`).join(', ')}`);
     }
   }
 
@@ -106,7 +120,7 @@ function runAudit() {
     if (fb.hstsPreload && fb.hstsPreload.preloaded) {
       if (fb.hstsPreload.scope === 'domain') reconciliation.hstsPreloadDomain++;
       else reconciliation.hstsPreloadTld++;
-      if (sc && !sc.web.headersObserved && !sc.web.headers.hsts.present) reconciliation.hstsPreloadRescuedWaf++;
+      if (sc && sc.web && sc.web.tls && sc.web.tls.protocol && !sc.web.headersObserved && !sc.web.headers.hsts.present) reconciliation.hstsPreloadRescuedWaf++;
     }
     if (seenDomains.has(b.domain)) continue;
     seenDomains.add(b.domain);
@@ -171,7 +185,7 @@ if (require.main === module) {
     const lines = [
       `## Weekly passive refresh (${m.scannedDate})`,
       '',
-      `- **Active FDIC banks:** ${m.bankCount.toLocaleString('en-US')} (${m.uniqueDomains.toLocaleString('en-US')} unique domains)`,
+      `- **Active FDIC banks & NCUA credit unions:** ${m.bankCount.toLocaleString('en-US')} (${s.fdicBankCount.toLocaleString('en-US')} FDIC + ${s.ncuaCreditUnionCount.toLocaleString('en-US')} NCUA; ${m.uniqueDomains.toLocaleString('en-US')} unique domains)`,
       `- **Passive scan health:** TLS connected ${m.tlsConnected}/${m.uniqueDomains} (${m.tlsConnectedPct}%, ${m.tlsCertErrs} cert errors, ${m.tlsTimeouts} timeouts) · SPF observed ${m.spfPresent}/${m.uniqueDomains} (${m.spfPresentPct}%) · DNSSEC answered ${m.dnssecAnswered}/${m.uniqueDomains} (${m.dnssecAnsweredPct}%) · HTTPS headers observed ${m.headersObserved}/${m.uniqueDomains} (${m.headersObservedPct}%)`,
       `- **Key national metrics:** DMARC \`p=reject\` ${s.dmarcRejectCount}/${m.bankCount} · TLS 1.3 ${s.tls13Count}/${m.bankCount} · Post-quantum ML-KEM ${s.postQuantumTlsCount}/${m.bankCount} · Valid RFC 9116 \`security.txt\` ${s.validSecurityTxtCount}/${m.bankCount} · Valid \`change-password\` ${m.chgPwdCount}/${m.uniqueDomains}`,
       `- **Open feeds:** Passkeys/Security Key ${s.phishingResistantCount} · App/Token ${s.appOrTokenCount} · SMS-only ${s.smsOnlyCount} · Chromium HSTS Preload ${rec.hstsPreloadDomain} domain + ${rec.hstsPreloadTld} \`.bank\` TLD (${rec.hstsPreloadRescuedWaf} rescued from WAF 403)`,
@@ -192,7 +206,7 @@ if (require.main === module) {
     }
     console.log(lines.join('\n'));
   } else {
-    console.log(`Data & pipeline audit (${m.bankCount} banks, ${m.uniqueDomains} unique domains, scanned ${m.scannedDate}):`);
+    console.log(`Data & pipeline audit (${m.bankCount} institutions: ${s.fdicBankCount} FDIC + ${s.ncuaCreditUnionCount} NCUA, ${m.uniqueDomains} unique domains, scanned ${m.scannedDate}):`);
     console.log(`  TLS connected: ${m.tlsConnected}/${m.uniqueDomains} (${m.tlsConnectedPct}%) [cert errors: ${m.tlsCertErrs}, timeouts: ${m.tlsTimeouts}]`);
     console.log(`  SPF observed: ${m.spfPresent}/${m.uniqueDomains} (${m.spfPresentPct}%) | DNSSEC answered: ${m.dnssecAnswered}/${m.uniqueDomains} (${m.dnssecAnsweredPct}%)`);
     console.log(`  HTTPS headers observed: ${m.headersObserved}/${m.uniqueDomains} (${m.headersObservedPct}%)`);

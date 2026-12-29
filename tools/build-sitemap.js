@@ -14,14 +14,25 @@ function build() {
   const topByAssets = [...idx.banks]
     .sort((a, b) => ((b.assetsBillions || 0) - (a.assetsBillions || 0)) || a.id.localeCompare(b.id))
     .slice(0, 200);
+  // Union of top 200 by assets + all policy-audited & phishing-resistant institutions so featured entries are always indexed.
+  const featured = idx.banks.filter((b) => b.hasCitedPolicy || b.bestFactor === 'phishing-resistant');
+  const seen = new Set();
+  const bankPages = [];
+  for (const b of [...featured, ...topByAssets]) {
+    if (seen.has(b.id)) continue;
+    seen.add(b.id);
+    bankPages.push(`${SITE}/?bank=${b.cert != null ? b.cert : b.id}`);
+  }
   const urls = [
     `${SITE}/`,
     `${SITE}/?inst=bank`,
     `${SITE}/?inst=credit-union`,
+    `${SITE}/?cited=yes`,
+    `${SITE}/?factor=phishing-resistant`,
     `${SITE}/?tab=methodology`,
     `${SITE}/?tab=contribute`,
     ...(idx.states || []).map((st) => `${SITE}/?state=${st.code}`),
-    ...topByAssets.map((b) => `${SITE}/?bank=${b.cert != null ? b.cert : b.id}`)
+    ...bankPages
   ];
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +

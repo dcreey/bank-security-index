@@ -55,7 +55,12 @@ function validatePolicies(policies) {
 }
 
 function mergePolicy(policies, inst) {
-  const domEntry = (policies.byDomain && policies.byDomain[inst.domain]) || null;
+  const rawDomEntry = (policies.byDomain && policies.byDomain[inst.domain]) || null;
+  // Honor optional charter allowlist on byDomain entries so 1-office commercial/sweep sister charters
+  // do not inherit consumer retail policies automatically.
+  const domEntry = rawDomEntry && (!Array.isArray(rawDomEntry.charters) || rawDomEntry.charters.includes(inst.id))
+    ? rawDomEntry
+    : null;
   const idEntry = (policies.banks && (policies.banks[inst.id] || (inst.cert != null && policies.banks[String(inst.cert)]))) || null;
   if (!domEntry && !idEntry) return {};
   return {
@@ -140,10 +145,10 @@ function buildAll() {
     return full;
   });
 
-  // Deterministic ordering: highest overall score, then highest public hygiene, then largest assets, then brand, then id
+  // Deterministic ordering: highest public hygiene (apples-to-apples nationwide), then overall score, then largest assets
   fullBanks.sort((a, b) =>
-    (b.score - a.score) ||
     (b.publicHygieneScore - a.publicHygieneScore) ||
+    (b.score - a.score) ||
     ((b.assetsBillions || 0) - (a.assetsBillions || 0)) ||
     a.brand.localeCompare(b.brand) ||
     a.id.localeCompare(b.id)

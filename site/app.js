@@ -6,7 +6,6 @@
 
   var UrlState = window.LabUrlState;
   var AiCopy = window.LabAiCopy;
-  var Scoring = window.BankSecurityScoring;
 
   var PAGE_SIZE = 50;
 
@@ -18,7 +17,8 @@
     size: { type: 'enum', values: ['all', 'mega', 'large', 'midsize', 'community'], default: 'all' },
     type: { type: 'enum', values: ['all', 'retail', 'online'], default: 'all' },
     factor: { type: 'enum', values: ['all', 'phishing-resistant', 'app-or-token', 'sms-voice-email', 'none-documented'], default: 'all' },
-    sort: { type: 'enum', values: ['score', 'public', 'assets', 'login', 'email', 'web', 'name'], default: 'score' },
+    cited: { type: 'enum', values: ['all', 'yes'], default: 'all' },
+    sort: { type: 'enum', values: ['public', 'score', 'assets', 'login', 'email', 'web', 'name'], default: 'public' },
     page: { type: 'int', default: 1, min: 1 },
     bank: { type: 'string', max: 32 }
   };
@@ -56,7 +56,8 @@
     return node;
   }
 
-  function scoreClass(score) {
+  function scoreClass(score, coveragePct) {
+    if (coveragePct != null && coveragePct < 55) return 'neutral';
     if (score >= 70) return 'high';
     if (score >= 40) return 'mid';
     return 'low';
@@ -140,6 +141,7 @@
       if (view.size !== 'all' && b.sizeTier !== view.size) return false;
       if (view.type !== 'all' && b.type !== view.type) return false;
       if (view.factor !== 'all' && b.bestFactor !== view.factor) return false;
+      if (view.cited === 'yes' && !b.hasCitedPolicy) return false;
       if (q) {
         var hay = [
           b.brand, b.legalName, b.domain, b.id,
@@ -153,13 +155,13 @@
     });
 
     list.sort(function (a, b) {
-      if (view.sort === 'public') return (b.publicHygieneScore - a.publicHygieneScore) || (b.score - a.score) || ((b.assetsBillions || 0) - (a.assetsBillions || 0));
-      if (view.sort === 'assets') return ((b.assetsBillions || 0) - (a.assetsBillions || 0)) || (b.score - a.score);
+      if (view.sort === 'score') return (b.score - a.score) || (b.publicHygieneScore - a.publicHygieneScore) || ((b.assetsBillions || 0) - (a.assetsBillions || 0));
+      if (view.sort === 'assets') return ((b.assetsBillions || 0) - (a.assetsBillions || 0)) || (b.publicHygieneScore - a.publicHygieneScore);
       if (view.sort === 'login') return (b.areaScores.login - a.areaScores.login) || (b.score - a.score);
       if (view.sort === 'email') return (b.areaScores.email - a.areaScores.email) || (b.score - a.score);
       if (view.sort === 'web') return (b.areaScores.web - a.areaScores.web) || (b.score - a.score);
       if (view.sort === 'name') return a.brand.localeCompare(b.brand);
-      return (b.score - a.score) || (b.publicHygieneScore - a.publicHygieneScore) || ((b.assetsBillions || 0) - (a.assetsBillions || 0));
+      return (b.publicHygieneScore - a.publicHygieneScore) || (b.score - a.score) || ((b.assetsBillions || 0) - (a.assetsBillions || 0));
     });
     return list;
   }
@@ -206,37 +208,56 @@
     var strongList = DATA.banks.filter(function (b) {
       return b.bestFactor === 'phishing-resistant' && b.strictestEnforceableStatus === 'strong';
     });
+    var megaAll = DATA.banks.filter(function (b) { return b.sizeTier === 'mega'; });
     var megaStrong = strongList.filter(function (b) { return b.sizeTier === 'mega'; });
+    var megaWeakConfirmed = megaAll.filter(function (b) { return b.caps.indexOf('weak-fallback-cap') >= 0; });
 
     box.innerHTML = '';
     box.hidden = false;
 
-    box.appendChild(el('h2', { text: 'Key verified findings: Security keys & weak SMS fallbacks' }));
+    box.appendChild(el('h2', { text: 'Key verified findings: Security keys, SMS fallbacks & policy coverage' }));
 
     var items = [];
     items.push(el('li', null, [
-      el('strong', { text: megaStrong.length === 0 ? 'Zero major national U.S. retail banks ($100B+)' : (megaStrong.length + ' mega-bank' + (megaStrong.length === 1 ? '' : 's')) }),
-      megaStrong.length === 0
-        ? ' are currently verified to support FIDO2 hardware keys or passkeys with weak SMS/phone fallbacks completely disabled. Chase, Bank of America, and U.S. Bank all keep web-only passkeys or active SMS/password fallback paths.'
-        : ' verified with phishing-resistant login and weak fallbacks disabled.'
+      el('strong', { text: megaStrong.length + ' of ' + megaAll.length + ' mega-banks ($100B+)' }),
+      ' are currently verified to support FIDO2 hardware keys or passkeys with weak SMS/voice fallbacks disabled' +
+      (megaWeakConfirmed.length
+        ? (' (' + megaWeakConfirmed.map(function (b) { return b.brand; }).join(', ') + ' confirmed to retain SMS fallback; remaining mega-banks unverified behind the login).')
+        : ' (behind-the-login fallback lock remains unverified for most institutions).')
     ]));
 
     if (strongList.length > 0) {
       var names = strongList.map(function (b) { return b.brand + ' (' + b.state + ')'; }).join(', ');
       items.push(el('li', null, [
         el('strong', { text: strongList.length + ' verified U.S. exception' + (strongList.length === 1 ? '' : 's') + ' so far: ' }),
-        names + ' publicly documents both FIDO2 hardware security keys/passkeys and a setting that fully removes SMS/voice MFA challenges.'
+        names + ' publicly documents FIDO2 hardware security keys/passkeys and a toggle that removes SMS/voice MFA challenges (requiring Passkey or Push Authorization).'
       ]));
     }
 
     items.push(el('li', null, [
-      el('strong', { text: (s.hardwareKeyCount || 0) + ' institutions document hardware security keys (FIDO2 / YubiKey)' }),
-      ' out of ' + s.bankCount.toLocaleString('en-US') + ' total (' + s.phishingResistantCount + ' including passkeys; ' + (s.citedPolicyDomainsCount || 0) + ' domains with verbatim Tier 2 citations). Community banks and credit unions on modern platforms (such as Alkami and Jack Henry Banno) currently lead megabanks on hardware-key options—while most behind-the-login fallback settings nationwide remain unverified.'
+      el('strong', { text: 'Nationwide vs. policy-audited scope: ' }),
+      'Public Hygiene (Tier 1 DNS/TLS/HSTS/security.txt) is measured apples-to-apples across all ' +
+      s.bankCount.toLocaleString('en-US') + ' institutions. Behind-the-login & policy claims are verified via verbatim citations for ' +
+      (s.citedPolicyDomainsCount || 0) + ' of ' + (s.uniqueDomains || s.bankCount).toLocaleString('en-US') + ' unique domains so far (' +
+      s.phishingResistantCount + ' passkeys/security keys; ' + (s.hardwareKeyCount || 0) + ' FIDO hardware keys)—so the table defaults to Public Hygiene %.'
     ]));
 
     box.appendChild(el('ul', null, items));
 
     var actions = el('div', { className: 'findings-actions' });
+    actions.appendChild(el('button', {
+      type: 'button',
+      className: 'ghost small',
+      text: 'Filter: Policy-audited (' + (s.citedPolicyInstitutionsCount || 0) + ')',
+      onClick: function () {
+        view.tab = 'index';
+        view.cited = 'yes';
+        view.sort = 'score';
+        view.page = 1;
+        UrlState.sync(FIELDS, view, { push: true });
+        renderAll();
+      }
+    }));
     actions.appendChild(el('button', {
       type: 'button',
       className: 'ghost small',
@@ -255,7 +276,7 @@
       actions.appendChild(el('button', {
         type: 'button',
         className: 'small',
-        text: 'Inspect verified FIDO + no-SMS exception (' + firstStrong.brand + ')',
+        text: 'Inspect SMS-removable exception (' + firstStrong.brand + ')',
         onClick: function () {
           view.tab = 'index';
           view.bank = bankParamFor(firstStrong);
@@ -268,6 +289,19 @@
     }
 
     box.appendChild(actions);
+  }
+
+  function refreshIndexAiBox() {
+    var aiHost = document.getElementById('indexAiCopy');
+    if (!aiHost || !DATA) return;
+    aiHost.innerHTML = '';
+    indexAiBox = AiCopy.box({
+      site: 'U.S. Bank Cybersecurity Readiness Index',
+      url: UrlState.url(FIELDS, view),
+      question: 'Compare these U.S. banks and credit unions on observable technical hygiene and verified account-takeover protections, noting what remains unverified.',
+      get: function () { return buildIndexCopyText(); }
+    });
+    aiHost.appendChild(indexAiBox);
   }
 
   function buildIndexCopyText() {
@@ -314,10 +348,10 @@
         'Strictly passive public DNS/TLS/HTTPS/.well-known scans, ' + DATA.scannedDate
       ],
       caveats: [
-        'Measures observable customer-facing protections and public technical hygiene, not internal security operations or financial safety.',
-        'Unknown behind-the-login policies (disabling SMS fallback, transfer lockdowns, KBA recovery) are left unverified (0 pts) rather than guessed; check Coverage %.'
+        'Measures observable customer-facing protections and public web/email technical hygiene, not internal security operations or financial safety.',
+        'Public Hygiene % (Tier 1 passive DNS/TLS/HSTS/security.txt) is apples-to-apples across all ' + DATA.stats.bankCount.toLocaleString('en-US') + ' institutions. Only ' + (DATA.stats.citedPolicyDomainsCount || 0) + ' of ' + (DATA.stats.uniqueDomains || DATA.stats.bankCount).toLocaleString('en-US') + ' unique domains have verbatim Tier 2 policy citations so far; unverified controls score 0 and lower Coverage % rather than being guessed.'
       ],
-      question: 'Which institutions in this list have the strongest verified account-takeover protections, and what are the most important unverified gaps to check before choosing one?'
+      question: 'Which institutions in this list have the strongest verified protections, and where does low policy coverage mean a score simply reflects unverified controls?'
     });
   }
 
@@ -443,13 +477,13 @@
     var unverifiedChecks = [];
     DATA.areas.forEach(function (areaMeta) {
       b.areas[areaMeta.id].checks.forEach(function (c) {
-        if (c.status === 'unverified' && c.id.indexOf('web.') !== 0) unverifiedChecks.push(c);
+        if (c.status === 'unverified' && c.id.indexOf('web.') !== 0 && c.id !== 'login.wellKnownDiscovery' && c.id !== 'disclosure.securityTxt') unverifiedChecks.push(c);
       });
     });
     if (unverifiedChecks.length > 0) {
       var vBox = el('div', { className: 'verify-box' }, [
         el('strong', { text: 'Bank with ' + b.brand + '? Help verify ' + unverifiedChecks.length + ' unverified control' + (unverifiedChecks.length === 1 ? '' : 's') + ':' }),
-        el('ul', null, unverifiedChecks.slice(0, 5).map(function (c) {
+        el('ul', null, unverifiedChecks.map(function (c) {
           return el('li', { text: c.label + ' (' + c.maxPoints + ' pts)' });
         })),
         el('div', { className: 'detail-actions' }, [
@@ -529,10 +563,12 @@
     }
     var summary = findInstitutionByParam(view.bank);
     if (!summary) {
-      box.hidden = true;
+      box.hidden = false;
       box.innerHTML = '';
+      box.appendChild(el('p', { className: 'muted', text: 'Institution "' + view.bank + '" was not found. For NCUA credit unions, use ncua-<charter> (for example, ?bank=ncua-5536).' }));
       return;
     }
+    document.title = summary.brand + ' — U.S. Bank Cybersecurity Readiness Index';
     box.hidden = false;
     box.innerHTML = '';
     box.appendChild(el('p', { className: 'muted', text: 'Loading detailed evidence for ' + summary.brand + ' (' + regLabel(summary) + ')…' }));
@@ -609,14 +645,15 @@
       };
 
       var isSel = activeInst && activeInst.id === b.id;
+      var actuallyCapped = b.uncappedScore > b.score;
       var tr = el('tr', { className: isSel ? 'selected' : '' }, [
         el('td', null, [
           el('button', { type: 'button', className: 'bank-name-btn', text: b.brand, onClick: openBank }),
           el('span', { className: 'subline', text: regShort(b) + (b.state ? ' · ' + b.state : '') + ' · ' + b.domain + ' · ' + formatAssets(b) })
         ]),
         el('td', { className: 'n' }, [
-          el('span', { className: 'score-pill ' + scoreClass(b.score), text: String(b.score) }),
-          b.caps.length ? el('span', { className: 'subline', text: 'capped' }) : null
+          el('span', { className: 'score-pill ' + scoreClass(b.score, b.coveragePct), text: String(b.score) }),
+          actuallyCapped ? el('span', { className: 'subline', text: 'capped from ' + b.uncappedScore }) : null
         ]),
         el('td', { className: 'n', text: b.publicHygieneScore + '%' }),
         el('td', null, [
@@ -624,7 +661,7 @@
         ]),
         el('td', null, [
           el('span', { className: 'badge ' + enforceableBadgeClass(b.strictestEnforceableStatus), text: b.strictestEnforceablePolicy }),
-          b.capLabel ? el('span', { className: 'badge bad', text: b.capLabel }) : null
+          actuallyCapped && b.capLabel ? el('span', { className: 'badge bad', text: b.capLabel }) : null
         ]),
         el('td', { className: 'n', text: b.coveragePct + '%' }),
         el('td', null, [
@@ -643,7 +680,7 @@
   function renderMethodology() {
     var tbody = document.getElementById('rubricBody');
     tbody.innerHTML = '';
-    (DATA.areas || Scoring.AREAS).forEach(function (a) {
+    (DATA.areas || []).forEach(function (a) {
       tbody.appendChild(el('tr', null, [
         el('td', null, el('strong', { text: a.name })),
         el('td', { className: 'n', text: String(a.maxPoints) }),
@@ -678,7 +715,12 @@
     document.getElementById('sizeSelect').value = view.size;
     document.getElementById('typeSelect').value = view.type;
     document.getElementById('factorSelect').value = view.factor;
+    document.getElementById('citedSelect').value = view.cited;
     document.getElementById('sortSelect').value = view.sort;
+
+    if (view.tab === 'methodology') document.title = 'Methodology & Rubric — U.S. Bank Cybersecurity Readiness Index';
+    else if (view.tab === 'contribute') document.title = 'Right of Reply & Submit — U.S. Bank Cybersecurity Readiness Index';
+    else if (!view.bank) document.title = 'U.S. Bank Cybersecurity Readiness Index — Useful AI Lab';
 
     document.querySelectorAll('nav .links a[data-tab]').forEach(function (a) {
       if (a.getAttribute('data-tab') === view.tab) a.setAttribute('aria-current', 'page');
@@ -695,7 +737,7 @@
     if (view.tab === 'index') {
       renderBankDetail();
       renderTable();
-      if (indexAiBox) indexAiBox.update();
+      refreshIndexAiBox();
     }
   }
 
@@ -715,22 +757,22 @@
       view.page = 1;
       UrlState.sync(FIELDS, view);
       renderTable();
-      if (indexAiBox) indexAiBox.update();
+      refreshIndexAiBox();
     });
 
-    ['instSelect', 'stateSelect', 'sizeSelect', 'typeSelect', 'factorSelect', 'sortSelect'].forEach(function (id) {
+    ['instSelect', 'stateSelect', 'sizeSelect', 'typeSelect', 'factorSelect', 'citedSelect', 'sortSelect'].forEach(function (id) {
       var key = id.replace('Select', '');
       document.getElementById(id).addEventListener('change', function (ev) {
         view[key] = ev.target.value;
         view.page = 1;
         UrlState.sync(FIELDS, view);
         renderTable();
-        if (indexAiBox) indexAiBox.update();
+        refreshIndexAiBox();
       });
     });
 
     document.getElementById('resetBtn').addEventListener('click', function () {
-      view = { tab: 'index', q: '', inst: 'all', state: 'all', size: 'all', type: 'all', factor: 'all', sort: 'score', page: 1, bank: '' };
+      view = { tab: 'index', q: '', inst: 'all', state: 'all', size: 'all', type: 'all', factor: 'all', cited: 'all', sort: 'public', page: 1, bank: '' };
       UrlState.sync(FIELDS, view, { push: true });
       renderAll();
     });
@@ -755,14 +797,7 @@
         renderKeyFindings();
         renderMethodology();
         renderTable();
-        var aiHost = document.getElementById('indexAiCopy');
-        indexAiBox = AiCopy.box({
-          site: 'U.S. Bank Cybersecurity Readiness Index',
-          url: UrlState.url(FIELDS, view),
-          question: 'Compare these U.S. banks and credit unions on account-takeover protection and highlight the weakest-link gaps.',
-          get: function () { return buildIndexCopyText(); }
-        });
-        aiHost.appendChild(indexAiBox);
+        refreshIndexAiBox();
         document.getElementById('footerDates').textContent =
           'Rubric v' + DATA.rubricVersion + ' · ' + DATA.stats.fdicBankCount.toLocaleString('en-US') + ' FDIC banks + ' +
           DATA.stats.ncuaCreditUnionCount.toLocaleString('en-US') + ' NCUA credit unions · Passive scans: ' + DATA.scannedDate +

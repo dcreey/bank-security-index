@@ -6,6 +6,10 @@
   "scripts": {
     "fetch": "node tools/fetch-feeds.js",
     "scan": "node tools/passive-scan.js",
+    "fetch-policies": "node tools/fetch-policy-pages.js",
+    "filter-policies": "node tools/filter-policy-passages.js",
+    "extract-policies": ".venv-mlx/bin/python tools/extract-policies-llm.py --resume",
+    "verify-policies": "node tools/verify-policy-quotes.js",
     "build-data": "node tools/build-data.js",
     "audit": "node tools/audit-data.js",
     "refresh": "npm run fetch && npm run scan && npm run build-data && npm run audit && npm test",

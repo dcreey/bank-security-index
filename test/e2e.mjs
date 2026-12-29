@@ -32,10 +32,20 @@ function resolveFile(urlPath) {
   return null;
 }
 
+// Enforce production _headers CSP during E2E tests so CSP regressions are caught in CI.
+const CSP_HEADER = (() => {
+  const hdrPath = path.join(DIST, '_headers');
+  if (!fs.existsSync(hdrPath)) return null;
+  const m = /Content-Security-Policy:\s*(.+)/i.exec(fs.readFileSync(hdrPath, 'utf8'));
+  return m ? m[1].trim() : null;
+})();
+
 const server = http.createServer((req, res) => {
   const f = resolveFile(new URL(req.url, 'http://127.0.0.1').pathname);
   if (!f) { res.writeHead(404); res.end('not found'); return; }
-  res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' });
+  const headers = { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' };
+  if (CSP_HEADER && path.extname(f) === '.html') headers['content-security-policy'] = CSP_HEADER;
+  res.writeHead(200, headers);
   fs.createReadStream(f).pipe(res);
 });
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
@@ -137,7 +147,7 @@ async function workflow(name, fn) {
 
 try {
   // --- Smoke workflows (always run) ---
-  await workflow('Load main index, verify nationwide FDIC dataset paginates to 50 rows with stats and Copy for AI', async () => {
+  await workflow('Load main index, verify nationwide FDIC+NCUA dataset paginates to 50 rows with stats and Copy for AI', async () => {
     await runPage('/', async (evalJs) => {
       const res = await evalJs(`({
         rows: document.querySelectorAll('#banksBody tr').length,
@@ -154,7 +164,7 @@ try {
     });
   });
 
-  await workflow('Search for Chase (CERT 628), load its detail shard, verify weakest-link cap and URL state', async () => {
+  await workflow('Search for Chase (CERT 628), load its detail shard, verify passkey quote and URL state', async () => {
     await runPage('/', async (evalJs) => {
       const out = await evalJs(`(async () => {
         const input = document.getElementById('qInput');
@@ -175,14 +185,12 @@ try {
         return {
           url: location.search,
           title: detail.querySelector('h2').textContent,
-          hasCap: detail.textContent.includes('Weakest-link cap'),
           hasCert: detail.textContent.includes('FDIC CERT 628'),
-          hasQuote: detail.textContent.includes('Passkeys only work on the web.')
+          hasQuote: detail.textContent.includes('Passkeys make signing in faster and more secure')
         };
       })()`);
       assert.ok(out.url.includes('bank=628'), `URL carries bank=628: ${out.url}`);
       assert.equal(out.title, 'Chase');
-      assert.equal(out.hasCap, true);
       assert.equal(out.hasCert, true);
       assert.equal(out.hasQuote, true);
     });
@@ -207,11 +215,13 @@ try {
           const pre = see.querySelector('pre').textContent;
           return {
             title: detail.querySelector('h2').textContent,
+            hasCap: detail.textContent.includes('Weakest-link cap'),
             hasSmsNote: pre.includes('Mobile apps only use SMS 2FA'),
             hasCert: pre.includes('FDIC CERT 3510')
           };
         })()`);
         assert.equal(out.title, 'Bank of America');
+        assert.equal(out.hasCap, true);
         assert.equal(out.hasSmsNote, true);
         assert.equal(out.hasCert, true);
       });
@@ -238,11 +248,11 @@ try {
       });
     });
 
-    await workflow('Filter NCUA credit unions (?inst=credit-union) and open Navy Federal (?bank=ncua-5536)', async () => {
-      await runPage('/?inst=credit-union&bank=ncua-5536', async (evalJs) => {
+    await workflow('Filter NCUA credit unions (?inst=credit-union) and open Consumers Credit Union (?bank=ncua-68588)', async () => {
+      await runPage('/?inst=credit-union&bank=ncua-68588', async (evalJs) => {
         const out = await evalJs(`(async () => {
           await new Promise((ok, fail) => {
-            const stop = setTimeout(() => fail(new Error('timed out waiting for Navy Federal shard')), 6000);
+            const stop = setTimeout(() => fail(new Error('timed out waiting for Consumers CU shard')), 6000);
             const tick = () => {
               const d = document.getElementById('bankDetail');
               if (!d.hidden && d.querySelector('h2')) { clearTimeout(stop); ok(true); }
@@ -254,13 +264,15 @@ try {
           return {
             instVal: document.getElementById('instSelect').value,
             title: detail.querySelector('h2').textContent,
-            hasCharter: detail.textContent.includes('NCUA Charter 5536'),
+            hasCharter: detail.textContent.includes('NCUA Charter 68588'),
+            hasBadGap: detail.textContent.includes('No strong MFA methods are documented yet'),
             hasVerifyBox: Boolean(detail.querySelector('.verify-box'))
           };
         })()`);
         assert.equal(out.instVal, 'credit-union');
-        assert.equal(out.title, 'Navy Federal Credit Union');
+        assert.equal(out.title, 'Consumers Credit Union');
         assert.equal(out.hasCharter, true);
+        assert.equal(out.hasBadGap, false);
         assert.equal(out.hasVerifyBox, true);
       });
     });

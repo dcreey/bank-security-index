@@ -91,12 +91,24 @@ async function fetchText(url) {
 const SHARED_THIRD_PARTY_HOSTS = new Set([
   'facebook.com', 'fb.com', 'instagram.com', 'linkedin.com', 'twitter.com', 'x.com', 'youtube.com',
   'google.com', 'sites.google.com', 'wixsite.com', 'wix.com', 'wordpress.com', 'weebly.com',
-  'squarespace.com', 'blogspot.com', 'godaddysites.com', 'myshopify.com', 'linktr.ee'
+  'squarespace.com', 'blogspot.com', 'godaddysites.com', 'myshopify.com', 'linktr.ee',
+  // Multi-tenant banking/CU hosting & login portals and unrelated parent/sponsor zones
+  'virtualcu.net', 'itsme247.com', 'onlinecu.com', 'unifi-digitalbanking.com', 'amimembernet.com',
+  'cu.net', 'gsa.gov', 'orem.org'
 ]);
 
-function cleanDomain(raw) {
+// Valid IANA TLDs used by U.S. banks/CUs and their corporate domains (rejects NCUA 35-char truncated TLDs like .or, .vir, .cusolu, .vccuonlin).
+const VALID_TLDS = new Set([
+  'com', 'org', 'net', 'bank', 'us', 'coop', 'biz', 'info', 'io', 'co', 'me', 'ai', 'app', 'pro',
+  'creditunion', 'financial', 'money', 'credit', 'finance', 'loans', 'mortgage', 'trust', 'online',
+  'site', 'xyz', 'pr', 'vi', 'gu', 'fm', 'uk', 'ca', 'mx', 'br', 'au', 'jp', 'ch', 'de', 'es'
+]);
+
+function cleanDomain(raw, opts = {}) {
   if (!raw) return '';
-  let s = String(raw).trim().toLowerCase()
+  // Split multi-URL strings (e.g. "http://www.cu1.org and http://www.m", "www.a.org, www.b.org") on whitespace/comma/semicolon.
+  const firstToken = String(raw).trim().split(/[\s,;]+/)[0] || '';
+  let s = firstToken.toLowerCase()
     .replace(/^https?:\/\//, '')
     .replace(/^\/\//, '')
     .split(/[/?#]/)[0]
@@ -105,8 +117,14 @@ function cleanDomain(raw) {
     .replace(/^w{2,4}\./, ''); // fixes FDIC/NCUA typos like wwww.colobank.com
   if (!s || !s.includes('.') || /[^a-z0-9.-]/.test(s) || s.startsWith('-') || s.startsWith('.')) return '';
   const parts = s.split('.');
-  if (parts.some((p) => !p.length) || parts[parts.length - 1].length < 2) return '';
+  const tld = parts[parts.length - 1];
+  if (parts.some((p) => !p.length) || tld.length < 2) return '';
   if (/^\d+\.\d+\.\d+\.\d+$/.test(s)) return '';
+  // Block federal/school/military sponsor domains (.gov, .mil, .edu, .k12.*.us) so CUs don't inherit sponsor DNS/VDP.
+  if (tld === 'gov' || tld === 'mil' || tld === 'edu' || /\.k12\.[a-z]{2}\.us$/.test(s)) return '';
+  if (!VALID_TLDS.has(tld)) return '';
+  // Guard against NCUA FS220D.txt 35-character field truncation slicing .com -> .co or .net -> .ne.
+  if (opts.ncuaTruncatedGuard && String(raw).trim().length >= 35 && (tld === 'co' || tld === 'ne')) return '';
   const reg = registrableDomain(s);
   if (SHARED_THIRD_PARTY_HOSTS.has(s) || SHARED_THIRD_PARTY_HOSTS.has(reg)) return '';
   return s;
@@ -117,6 +135,13 @@ const MULTI_PART_TLDS = new Set(['com.pr', 'co.uk', 'org.uk', 'com.mx', 'com.br'
 function registrableDomain(host) {
   const parts = host.split('.');
   if (parts.length <= 2) return host;
+  // Handle U.S. state-level public suffixes (e.g. *.k12.la.us, *.state.tx.us, *.<st>.us)
+  if (parts[parts.length - 1] === 'us' && parts[parts.length - 2].length === 2) {
+    if (parts.length >= 4 && (parts[parts.length - 3] === 'k12' || parts[parts.length - 3] === 'state' || parts[parts.length - 3] === 'lib' || parts[parts.length - 3] === 'cc')) {
+      return parts.slice(-4).join('.');
+    }
+    return parts.slice(-3).join('.');
+  }
   const last2 = parts.slice(-2).join('.');
   if (MULTI_PART_TLDS.has(last2) && parts.length >= 3) return parts.slice(-3).join('.');
   return last2;
@@ -143,7 +168,9 @@ function titleCaseCuName(raw) {
     if (ACRONYMS.has(bare)) return w.toUpperCase();
     const low = w.toLowerCase();
     if (idx > 0 && SMALL_WORDS.has(low)) return low;
-    return low.replace(/(^|[-/'(])([a-z])/g, (_, pre, ch) => pre + ch.toUpperCase());
+    return low
+      .replace(/(^|[-/(])([a-z])/g, (_, pre, ch) => pre + ch.toUpperCase())
+      .replace(/([a-z])'([a-z]{2,})/g, (_, a, b) => a + "'" + b[0].toUpperCase() + b.slice(1));
   }).join(' ');
   // Append "Credit Union" if the official NCUA short name omits it (e.g. "SCHOOLSFIRST", "THE GOLDEN 1")
   if (!/\b(credit union|fcu|cu)\b/i.test(out)) return `${out} Credit Union`;
@@ -187,7 +214,7 @@ async function fetchAllActiveFdic() {
   const rows = [];
   let indexTimestamp = null;
   const fields = 'CERT,FED_RSSD,NAME,CITY,STALP,ASSET,DEP,WEBADDR,BKCLASS,REGAGNT,ACTIVE,OFFDOM,REPDTE';
-  for (let offset = 0; offset < 10000; offset += 1000) {
+  for (let offset = 0; ; offset += 1000) {
     const url = `https://api.fdic.gov/banks/institutions?filters=ACTIVE%3A1&fields=${fields}&sort_by=ASSET&sort_order=DESC&limit=1000&offset=${offset}`;
     const data = await fetchJson(url);
     if (!indexTimestamp && data.meta && data.meta.index) indexTimestamp = data.meta.index.createTimestamp;
@@ -246,6 +273,7 @@ async function fetchAllActiveNcua() {
 function buildDiscloseIndex(programs) {
   const byDomain = new Map();
   for (const p of programs) {
+    if (p.policy_url_status && /dead|broken|404|410/i.test(String(p.policy_url_status))) continue;
     const hosts = [extractHost(p.policy_url), extractHost(p.contact_url), extractHost(p.securitytxt_url)];
     const emailDom = p.contact_email && p.contact_email.includes('@') ? cleanDomain(p.contact_email.split('@')[1]) : '';
     if (emailDom) hosts.push(emailDom);
@@ -263,15 +291,15 @@ function buildDiscloseIndex(programs) {
       if (!h) continue;
       if (!byDomain.has(h)) byDomain.set(h, rec);
       const reg = registrableDomain(h);
-      if (reg && !byDomain.has(reg)) byDomain.set(reg, rec);
+      if (reg && !/\.(?:gov|mil|edu)$/.test(reg) && !byDomain.has(reg)) byDomain.set(reg, rec);
     }
   }
   return byDomain;
 }
 
 // Index structured HackerOne + Bugcrowd programs from bounty-targets-data.
-// Skips multi-client banking SaaS vendor programs (>200 targets, e.g. Fiserv with 12,429 client domains)
-// and only matches apex / www / wildcard scopes so community banks/CUs don't get false-positive VDP credit.
+// Skips multi-client banking SaaS vendor programs (>200 targets, e.g. Fiserv with 12,429 client domains).
+// Matches exact apex/www/wildcard scopes AND single-org subdomain-only scopes (e.g. Truist's 14 *.truist.com targets).
 function buildBountyIndex(h1Programs, bcPrograms) {
   const byApex = new Map();
   const ingest = (programs, platform) => {
@@ -281,13 +309,18 @@ function buildBountyIndex(h1Programs, bcPrograms) {
       const progName = p.name || p.handle || platform;
       const progUrl = p.url || SOURCES.bountyTargets.url;
       const offersBounty = Boolean(p.offers_bounties || p.max_payout > 0);
+      const parsedTargets = [];
       for (const t of inScope) {
         const raw = String(t.asset_identifier || t.target || '').trim().toLowerCase();
         if (!raw || /\s/.test(raw)) continue;
         const clean = cleanDomain(raw.replace(/^\*\./, ''));
         if (!clean) continue;
-        const reg = registrableDomain(clean);
-        if (clean !== reg) continue; // exact apex, www.<apex>, or *.<apex> only
+        parsedTargets.push({ raw, clean, reg: registrableDomain(clean) });
+      }
+      const uniqueRegs = new Set(parsedTargets.map((x) => x.reg));
+      const singleOrgSubdomainScope = uniqueRegs.size === 1 && parsedTargets.length >= 2;
+      for (const { raw, clean, reg } of parsedTargets) {
+        if (clean !== reg && !singleOrgSubdomainScope) continue;
         if (!byApex.has(reg)) {
           byApex.set(reg, {
             programName: progName,
@@ -308,7 +341,17 @@ function buildBountyIndex(h1Programs, bcPrograms) {
   return byApex;
 }
 
-function domainsFor(inst) {
+// Strict domain list for login/MFA feeds: never expands regional subdomains (us.cibc.com, us.hsbc.com)
+// to foreign parent apexes or unrelated corporate altDomains (e.g. morganstanley.com on etrade.com).
+function authDomainsFor(inst) {
+  const out = [];
+  for (const d of [inst.domain, ...(inst.authAltDomains || [])]) {
+    if (d && !out.includes(d)) out.push(d);
+  }
+  return out;
+}
+
+function vdpDomainsFor(inst) {
   const raw = [inst.domain, ...(inst.altDomains || [])].filter(Boolean);
   const out = [];
   for (const d of raw) {
@@ -319,10 +362,28 @@ function domainsFor(inst) {
   return out;
 }
 
-function matchObj(obj, domains) {
+// Reject 2FA Directory entries whose documentation explicitly points to a non-U.S. country portal.
+const NON_US_DOC_RE = /\/(?:en-ca|fr-ca|ch\/en|uk|en-gb|au|de|es)\/|td\.com\/privacy-and-security\/.*\/2fa\.jsp/i;
+
+function matchTwofa(obj, domains) {
   if (!obj) return null;
   for (const d of domains) {
-    if (obj[d]) return { matchedDomain: d, entry: obj[d] };
+    const entry = obj[d];
+    if (!entry || !Array.isArray(entry.methods) || entry.methods.length === 0) continue;
+    if (entry.documentation && NON_US_DOC_RE.test(entry.documentation)) continue;
+    return { matchedDomain: d, entry };
+  }
+  return null;
+}
+
+function matchPasskeys(obj, domains) {
+  if (!obj) return null;
+  for (const d of domains) {
+    const entry = obj[d];
+    if (!entry) continue;
+    const active = (entry.passwordless && entry.passwordless !== 'unsupported') || (entry.mfa && entry.mfa !== 'unsupported');
+    if (!active) continue;
+    return { matchedDomain: d, entry };
   }
   return null;
 }
@@ -363,23 +424,22 @@ async function main() {
   let hstsPreloadTldCount = 0;
 
   function attachFeeds(instEntry, baseFeed) {
-    const doms = domainsFor(instEntry);
-    const twofa = matchObj(twofaRes, doms);
-    const passkeys = matchObj(passkeysRes, doms);
-    const dashlaneMatch = doms.find((x) => dashlaneSet.has(x)) || null;
+    const authDoms = authDomainsFor(instEntry);
+    const vdpDoms = vdpDomainsFor(instEntry);
+    const twofa = matchTwofa(twofaRes, authDoms);
+    const passkeys = matchPasskeys(passkeysRes, authDoms);
+    const dashlaneMatch = authDoms.find((x) => dashlaneSet.has(x)) || null;
     let disclose = null;
-    for (const x of doms) {
+    for (const x of vdpDoms) {
       if (discloseIdx.has(x)) { disclose = discloseIdx.get(x); break; }
     }
     let bountyHit = null;
-    for (const x of doms) {
+    for (const x of vdpDoms) {
       if (bountyIdx.has(x)) { bountyHit = bountyIdx.get(x); break; }
     }
 
     if (twofa) twofaCount++;
-    if ((passkeys && ((passkeys.entry.passwordless && passkeys.entry.passwordless !== 'unsupported') || (passkeys.entry.mfa && passkeys.entry.mfa !== 'unsupported'))) || dashlaneMatch) {
-      passkeyCount++;
-    }
+    if (passkeys && passkeys.entry.documentation) passkeyCount++;
     if (disclose || bountyHit) vdpCount++;
 
     const rec = { ...baseFeed };
@@ -451,7 +511,8 @@ async function main() {
       continue;
     }
     const altDomains = [...new Set([...(ov.altDomains || []), ...(fdicDomain && fdicDomain !== domain ? [fdicDomain] : [])])];
-    const type = ov.type || (d.OFFDOM === 0 ? 'online' : 'retail');
+    const authAltDomains = Array.isArray(ov.authAltDomains) ? ov.authAltDomains : [];
+    const type = ov.type || 'retail';
     const brand = ov.brand || String(d.NAME || '').trim();
     const emailDomain = ov.emailDomain || registrableDomain(domain);
 
@@ -466,7 +527,8 @@ async function main() {
       type,
       domain,
       emailDomain,
-      altDomains
+      altDomains,
+      ...(authAltDomains.length ? { authAltDomains } : {})
     };
     rosterBanks.push(instEntry);
     fdicIncluded++;
@@ -494,14 +556,15 @@ async function main() {
     if (!Number.isInteger(cu.cuNumber) || cu.cuNumber <= 0) continue;
     const id = `ncua-${cu.cuNumber}`;
     const ov = overrides[id] || {};
-    const ncuaDomain = cleanDomain(cu.webaddr);
+    const ncuaDomain = cleanDomain(cu.webaddr, { ncuaTruncatedGuard: true });
     const domain = ov.domain || ncuaDomain;
     if (!domain) {
       ncuaSkippedNoDomain++;
       continue;
     }
     const altDomains = [...new Set([...(ov.altDomains || []), ...(ncuaDomain && ncuaDomain !== domain ? [ncuaDomain] : [])])];
-    const type = ov.type || (cu.virtualOnly ? 'online' : 'retail');
+    const authAltDomains = Array.isArray(ov.authAltDomains) ? ov.authAltDomains : [];
+    const type = ov.type || 'retail';
     const brand = ov.brand || titleCaseCuName(cu.legalName);
     const emailDomain = ov.emailDomain || registrableDomain(domain);
 
@@ -516,7 +579,8 @@ async function main() {
       type,
       domain,
       emailDomain,
-      altDomains
+      altDomains,
+      ...(authAltDomains.length ? { authAltDomains } : {})
     };
     rosterBanks.push(instEntry);
     ncuaIncluded++;

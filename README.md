@@ -1,12 +1,13 @@
 # U.S. Bank Cybersecurity Readiness Index
 
-Compare how well U.S. banks protect your account from takeover, beyond simple passkey and 2FA checkboxes.
+Compare how well U.S. banks and credit unions protect your account from takeover, beyond simple passkey and 2FA checkboxes.
 
 Part of the [Useful AI Lab](https://usefulailab.org/projects/bank-security-index) — **free and open source (MIT)**, **$0 running cost** (static site on Cloudflare Workers free plan, refreshed by free scheduled GitHub Actions pull requests, zero paid servers or metered APIs), no ads, no tracking, and no third-party scripts.
 
 - **Live site:** https://bank-security.usefulailab.org
 - **Project page:** https://usefulailab.org/projects/bank-security-index
-- **Open data snapshots:** `data/index.json`, `data/passive-scans.json`, `data/feeds.json`, `data/policies.json`
+- **Live data served on site:** `/data/index.json`, `/data/passive-scans.json`, `/data/shards/00.json`..`63.json`
+- **Repository source files:** `data/roster.json`, `data/overrides.json`, `data/feeds.json`, `data/policies.json`, `data/policy-manifest.json` (full scraped pages stay local-only in gitignored `cache/policy-corpus.sqlite` to avoid redistributing copyrighted text)
 
 ## What this measures (and what it doesn't)
 
@@ -32,7 +33,7 @@ This index scores **all active FDIC-insured U.S. banks and NCUA-insured U.S. cre
 ## Three Evidence Tiers
 
 1. **Tier 1 — Strictly Passive Public Scans (`data/passive-scans.json`):** Automated public DNS (SPF, DMARC, BIMI, MTA-STS, CAA, DNSSEC), port-443 TLS handshake (TLS 1.3 + post-quantum `X25519MLKEM768`), public homepage HTTPS redirect & headers, and standard `/.well-known/` files (`security.txt`, `change-password`, `passkey-endpoints`). Never probes login forms or private portals.
-2. **Tier 2 — Cited Public Policies & License-Clean Open Feeds (`data/feeds.json`, `data/policies.json`):** Official FDIC BankFind Suite metadata (Public Domain), 2FA Directory (CC-BY-4.0), Passkeys Directory (CC-BY-4.0), Dashlane Passkeys Resources (MIT), disclose.io (CC0-1.0), bounty-targets-data (MIT), Chromium HSTS Preload List (BSD-3-Clause), and verbatim-quoted public bank documentation. Every curated policy claim requires an exact HTTPS URL, verbatim quote, and date.
+2. **Tier 2 — Cited Public Policies & License-Clean Open Feeds (`data/feeds.json`, `data/policies.json`):** Official FDIC BankFind Suite & NCUA Quarterly Call Report metadata (Public Domain), 2FA Directory (CC-BY-4.0), Passkeys Directory (CC-BY-4.0), disclose.io (CC0-1.0), bounty-targets-data (MIT), Chromium HSTS Preload List (BSD-3-Clause), and verbatim-quoted public institution documentation (optionally surfaced offline using a local open-source LLM and verified character-for-character against cached public pages). Every curated policy claim requires an exact HTTPS URL, contiguous verbatim quote (`<= 300` chars), and date.
 3. **Tier 3 — Reviewer-Checked Customer Reports (`data/policies.json`):** Account-holder verified reports on behind-the-login controls (such as disabling SMS fallback or configuring transfer lockdowns), requiring redacted screenshots or step-by-step verification notes reviewed by a maintainer.
 
 Unknown controls stay `null` (**Unverified**) rather than guessed, and each bank displays its verified **Coverage %** alongside its score and pure **Public Hygiene %**.
@@ -42,9 +43,11 @@ Unknown controls stay `null` (**Unverified**) rather than guessed, and each bank
 Zero npm dependencies. Requires Node 22+.
 
 ```sh
-npm run fetch       # Fetch FDIC BankFind + open feeds -> data/feeds.json
+npm run fetch       # Fetch FDIC + NCUA rosters & open feeds -> data/roster.json, data/feeds.json
 npm run scan        # Run strictly passive public checks -> data/passive-scans.json
 npm run build-data  # Validate citations and compute scores -> data/index.json
+npm run audit       # Run automated pipeline & cross-source quality audit
+npm run check       # Syntax-check all Node & client JS files
 npm test            # Run fast deterministic unit tests
 npm run build       # Build static site into dist/
 npm run test:smoke  # Run browser smoke tests in headless Chrome
@@ -58,4 +61,4 @@ npm run test:e2e    # Run full browser end-to-end workflow tests
 
 ## License
 
-MIT License. See [LICENSE](LICENSE). Open datasets retain their respective upstream licenses and attributions (FDIC Public Domain, 2FA Directory CC-BY-4.0, Passkeys Directory CC-BY-4.0, Dashlane MIT, disclose.io CC0-1.0, bounty-targets-data MIT).
+MIT License. See [LICENSE](LICENSE). Open datasets retain their respective upstream licenses and attributions (FDIC & NCUA Public Domain, 2FA Directory CC-BY-4.0, Passkeys Directory CC-BY-4.0, disclose.io CC0-1.0, bounty-targets-data MIT, Chromium HSTS Preload BSD-3-Clause).

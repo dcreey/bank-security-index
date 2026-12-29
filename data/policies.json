@@ -1,25 +1,20 @@
 {
   "schemaVersion": "2.0.0",
   "audited": "2026-12-29",
-  "policyNote": "Every non-null claim must carry an exact sourceUrl, a verbatim quote (or redacted Tier 3 customer report reference), a tier ('tier2_policy' or 'tier3_customer'), and a verifiedDate (YYYY-MM-DD). Domain-level claims in byDomain apply consistently to every FDIC bank or NCUA credit union charter sharing that consumer domain; banks (by institution id) can override per charter. Unknown behind-the-login controls stay null and are never guessed.",
+  "policyNote": "Every non-null claim must carry an exact sourceUrl, a verbatim contiguous substring quote from that sourceUrl (capped at <= 300 chars for fair use), a tier ('tier2_policy' or 'tier3_customer'), and a verifiedDate (YYYY-MM-DD). Optional 'charters' restricts domain claims to specific retail consumer charters (preventing 1-office commercial/sweep sister charters from inheriting retail policies). Unknown behind-the-login controls stay null and are never guessed.",
   "byDomain": {
     "chase.com": {
       "brand": "Chase",
+      "charters": [
+        "fdic-628"
+      ],
       "claims": {
         "passkeysSupported": {
           "value": true,
           "tier": "tier2_policy",
           "source": "Chase Security Center",
           "sourceUrl": "https://www.chase.com/digital/resources/privacy-security/security/how-you-can-protect",
-          "quote": "Passkeys let you sign in using your fingerprint, face or device PIN instead of a password.",
-          "verifiedDate": "2026-12-29"
-        },
-        "canDisableSmsFallback": {
-          "value": false,
-          "tier": "tier2_policy",
-          "source": "Passkeys Directory (CC-BY-4.0)",
-          "sourceUrl": "https://www.chase.com/digital/resources/privacy-security/security/how-you-can-protect",
-          "quote": "Passkeys only work on the web.",
+          "quote": "Passkeys make signing in faster and more secure. They let you use your face, fingerprint or device passcode to sign in. The passkey can’t be guessed, or leaked and it’s extremely difficult to steal.",
           "verifiedDate": "2026-12-29"
         },
         "securityAlerts": {
@@ -27,7 +22,7 @@
           "tier": "tier2_policy",
           "source": "Chase Privacy & Security",
           "sourceUrl": "https://www.chase.com/digital/resources/privacy-security",
-          "quote": "Chase fraud alerts notify you when our fraud monitoring systems detect potentially unusual or suspicious activity on your credit and debit card purchases. We may contact you by text message, push notification, email or phone call so you can review the activity, confirm whether it was authorized and take steps to help secure your account if needed.",
+          "quote": "Chase fraud alerts notify you when our fraud monitoring systems detect potentially unusual or suspicious activity on your credit and debit card purchases.",
           "verifiedDate": "2026-12-29"
         },
         "oauthOpenBanking": {
@@ -43,13 +38,16 @@
           "tier": "tier2_policy",
           "source": "Chase Data Sharing",
           "sourceUrl": "https://www.chase.com/digital/data-sharing",
-          "quote": "Review and remove access for specific apps or websites anytime you like by going to \"Linked apps\" in Security & Privacy Center at chase.com or in the Chase Mobile app.",
+          "quote": "Review and remove access for specific apps or websites anytime you like by going to \"Linked apps\" in Security & Privacy Center at chase.com or in the Chase Mobile® app.",
           "verifiedDate": "2026-12-29"
         }
       }
     },
     "bankofamerica.com": {
       "brand": "Bank of America",
+      "charters": [
+        "fdic-3510"
+      ],
       "claims": {
         "passkeysSupported": {
           "value": true,
@@ -64,15 +62,15 @@
           "tier": "tier2_policy",
           "source": "Bank of America Security Center",
           "sourceUrl": "https://web.bankofamerica.com/en/security/tools-resources/usb-security-key",
-          "quote": "A USB security key plugs into your computer's USB port and adds an extra layer of security in Online Banking to increase limits for certain transfer types.",
+          "quote": "Once your USB security key is set up, it serves as extra security at login and for adding transfer recipients to your account.",
           "verifiedDate": "2026-12-29"
         },
         "canDisableSmsFallback": {
           "value": false,
           "tier": "tier2_policy",
-          "source": "2FA Directory (CC-BY-4.0) & Bank of America Passkey FAQs",
-          "sourceUrl": "https://web.bankofamerica.com/en/security/tools-resources/passkey-faqs",
-          "quote": "Mobile apps only use SMS 2FA. Your password would be a back-up method for logging in.",
+          "source": "2FA Directory (CC-BY-4.0)",
+          "sourceUrl": "https://2fa.directory/us/#bankofamerica.com",
+          "quote": "Mobile apps only use SMS 2FA",
           "verifiedDate": "2026-12-29"
         },
         "supportsMultipleStrongKeys": {
@@ -88,7 +86,7 @@
           "tier": "tier2_policy",
           "source": "Bank of America Security Center",
           "sourceUrl": "https://web.bankofamerica.com/en/security/tools-resources/take-your-security-to-the-next-level",
-          "quote": "Set up your two-factor authentication Enable alerts and push notifications Check your meter level in the Security Center now and take action right away.",
+          "quote": "Enable alerts and push notifications",
           "verifiedDate": "2026-12-29"
         },
         "oauthOpenBanking": {
@@ -111,6 +109,9 @@
     },
     "wellsfargo.com": {
       "brand": "Wells Fargo",
+      "charters": [
+        "fdic-3511"
+      ],
       "claims": {
         "passkeysSupported": {
           "value": true,
@@ -125,13 +126,16 @@
           "tier": "tier2_policy",
           "source": "Wells Fargo Online Banking Help",
           "sourceUrl": "https://www.wellsfargo.com/help/online-banking/alerts-faqs/",
-          "quote": "Sign on to Wells Fargo Online and go to Manage Alerts. Choose an account for which you want to add or edit alerts.",
+          "quote": "Sign on to Wells Fargo Online® and go to Manage Alerts. Choose an account for which you want to add or edit alerts.",
           "verifiedDate": "2026-12-29"
         }
       }
     },
     "capitalone.com": {
       "brand": "Capital One",
+      "charters": [
+        "fdic-4297"
+      ],
       "claims": {
         "passkeysSupported": {
           "value": true,
@@ -161,6 +165,9 @@
     },
     "usbank.com": {
       "brand": "U.S. Bank",
+      "charters": [
+        "fdic-6548"
+      ],
       "claims": {
         "passkeysSupported": {
           "value": true,
@@ -170,22 +177,6 @@
           "quote": "A passkey is a digital, encrypted key that replaces your traditional username and password.",
           "verifiedDate": "2026-12-29"
         },
-        "canDisableSmsFallback": {
-          "value": false,
-          "tier": "tier2_policy",
-          "source": "U.S. Bank Passkey FAQ",
-          "sourceUrl": "https://www.usbank.com/online-mobile-banking/passkey.html",
-          "quote": "Passkeys are not yet available on the U.S. Bank Mobile App. If I create a passkey, can I still use my password? Yes. You can choose to log in using your password anytime from the login screen.",
-          "verifiedDate": "2026-12-29"
-        },
-        "securityAlerts": {
-          "value": true,
-          "tier": "tier2_policy",
-          "source": "U.S. Bank Knowledge Base",
-          "sourceUrl": "https://www.usbank.com/customer-service/knowledge-base/KB0069391.html",
-          "quote": "You can manage your alerts anytime using digital banking. You can choose a combination of up to three email or mobile phone numbers to receive alerts at.",
-          "verifiedDate": "2026-12-29"
-        },
         "appRevocationPortal": {
           "value": true,
           "tier": "tier2_policy",
@@ -193,18 +184,30 @@
           "sourceUrl": "https://www.usbank.com/customer-service/knowledge-base/KB0216374.html",
           "quote": "You can manage or even stop sharing your financial data anytime using digital banking. Please note, removing access stops the third party from accessing your current and future financial data.",
           "verifiedDate": "2026-12-29"
+        },
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Online security | U.S. Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.usbank.com/customer-service/online-security.html",
+          "quote": "Set up alerts to help monitor balances, withdrawals and other account activity.",
+          "contentSha256": "acb9bb9af7e3a6f8598387739d89e75b7080f813c85562514c7b3ee9c6d7ea53",
+          "verifiedDate": "2026-12-29"
         }
       }
     },
     "pnc.com": {
       "brand": "PNC Bank",
+      "charters": [
+        "fdic-6384"
+      ],
       "claims": {
         "securityAlerts": {
           "value": true,
           "tier": "tier2_policy",
           "source": "PNC Security & Privacy",
           "sourceUrl": "https://www.pnc.com/en/security-privacy.html",
-          "quote": "Set Up Security Alerts Customize your alerts to make it easy to monitor your accounts.",
+          "quote": "Customize your alerts to make it easy to monitor your accounts.",
           "verifiedDate": "2026-12-29"
         },
         "oauthOpenBanking": {
@@ -220,26 +223,41 @@
           "tier": "tier2_policy",
           "source": "PNC Account Linking & Open Banking",
           "sourceUrl": "https://www.pnc.com/en/customer-service/account-linking.html",
-          "quote": "By linking your financial information to an external third party through PNC’s secure API, you'll be able to select which accounts to share, understand what type of data is being shared, and revoke access through the Control Hub in the PNC Mobile app",
+          "quote": "By linking your financial information to an external third party through PNC’s secure API, you'll be able to select which accounts to share, understand what type of data is being shared, and revoke access through the Control Hub in the PNC Mobile app.",
+          "verifiedDate": "2026-12-29"
+        },
+        "hardwareKeySupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Learn More About Security Keys (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.pnc.com/en/personal-banking/banking/online-and-mobile-banking/security-key.html",
+          "quote": "Each YubiKey is associated with one unique PNC User ID – they can’t be shared.",
+          "contentSha256": "6685b243787a34e5b13211243d78ed2fd72629a7e9364bb824777438e2a1f0b0",
           "verifiedDate": "2026-12-29"
         }
       }
     },
     "truist.com": {
       "brand": "Truist",
+      "charters": [
+        "fdic-9846"
+      ],
       "claims": {
         "securityAlerts": {
           "value": true,
           "tier": "tier2_policy",
           "source": "Truist Fraud & Security Center",
           "sourceUrl": "https://www.truist.com/fraud-and-security/protect-yourself",
-          "quote": "You’re in control with account alerts. Lock your card in seconds if it’s lost or stolen, manage international transactions, and set spending limits. With built-in security tools and real time alerts, you can stay one step ahead of fraud.",
+          "quote": "You’re in control with account alerts. Lock your card in seconds if it’s lost or stolen, manage international transactions, and set spending limits.",
           "verifiedDate": "2026-12-29"
         }
       }
     },
     "td.com": {
       "brand": "TD Bank",
+      "charters": [
+        "fdic-18409"
+      ],
       "claims": {
         "securityAlerts": {
           "value": true,
@@ -251,21 +269,11 @@
         }
       }
     },
-    "regions.com": {
-      "brand": "Regions Bank",
-      "claims": {
-        "passkeysSupported": {
-          "value": true,
-          "tier": "tier2_policy",
-          "source": "Regions Online Banking Help",
-          "sourceUrl": "https://www.regions.com/help/online-banking-help/login-and-security/multifactor-authentication/what-is-a-passkey-and-how-to-remove",
-          "quote": "Passkeys are a secure alternative to traditional passwords. They are designed to make logging in to websites and apps easier and safer by using biometrics such as Face ID or fingerprints or a device Personal Identification Number (PIN) to authenticate users.",
-          "verifiedDate": "2026-12-29"
-        }
-      }
-    },
     "sofi.com": {
       "brand": "SoFi Bank",
+      "charters": [
+        "fdic-26881"
+      ],
       "claims": {
         "authenticatorAppSupported": {
           "value": true,
@@ -273,6 +281,15 @@
           "source": "SoFi Support Center",
           "sourceUrl": "https://support.sofi.com/hc/en-us/articles/what-is-an-authenticator-app",
           "quote": "Authenticator apps generate a time-based one-time password (OTP) as a verification source. SoFi supports apps like Google Authenticator, Microsoft Authenticator, LastPass, Okta, Authy and others, which allow our members a more-secure mechanism to protect their accounts.",
+          "verifiedDate": "2026-12-29"
+        },
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Set Up These 10 Mobile Banking Alerts to Secure Your Accounts | SoFi (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.sofi.com/learn/content/account-alerts-to-use/",
+          "quote": "If you receive a mobile banking alert or bank notification, you may or may not need to take action.",
+          "contentSha256": "86c28df4441a815099535e4c7f6001648ae70e7423aa057261e3981a8be4bb2c",
           "verifiedDate": "2026-12-29"
         }
       }
@@ -309,7 +326,7 @@
           "tier": "tier2_policy",
           "source": "Fidelity Security Overview",
           "sourceUrl": "https://www.fidelity.com/security/overview",
-          "quote": "Money transfer lock: Lock your accounts instantly: Block electronic money movement out of your accounts, protecting your balances from unauthorized transfers.",
+          "quote": "Lock your accounts instantly: Block electronic money movement out of your accounts, protecting your balances from unauthorized transfers.",
           "verifiedDate": "2026-12-29"
         },
         "securityAlerts": {
@@ -367,7 +384,7 @@
         }
       }
     },
-    "my.westgate.bank": {
+    "westgate.bank": {
       "brand": "West Gate Bank",
       "claims": {
         "hardwareKeySupported": {
@@ -375,7 +392,7 @@
           "tier": "tier2_policy",
           "source": "West Gate Bank Two-Step Authentication",
           "sourceUrl": "https://www.westgate.bank/two-step-authentication",
-          "quote": "FIDO security key – (High Security): Requires a physical security key or device and provides complete protection from remote account takeover. All account access requires physical possession of the security device or trusted computer. Any security key rated for FIDO can be set up as a 2-step authentication method.",
+          "quote": "Requires a physical security key or device and provides complete protection from remote account takeover. All account access requires physical possession of the security device or trusted computer. Any security key rated for FIDO can be set up as a 2-step authentication method.",
           "verifiedDate": "2026-12-29"
         },
         "authenticatorAppSupported": {
@@ -383,7 +400,7 @@
           "tier": "tier2_policy",
           "source": "West Gate Bank Two-Step Authentication",
           "sourceUrl": "https://www.westgate.bank/two-step-authentication",
-          "quote": "Authenticator App - (Enhanced Security): Protects from phone-based attacks including smishing and SIM swapping. An authenticator app adds a unique, time sensitive code that only your phone can generate using an application such as Microsoft Authenticator or Google Authenticator",
+          "quote": "Protects from phone-based attacks including smishing and SIM swapping. An authenticator app adds a unique, time sensitive code that only your phone can generate using an application such as Microsoft Authenticator or Google Authenticator, which can be easily downloaded for free from the App or Google Play stores.",
           "verifiedDate": "2026-12-29"
         }
       }
@@ -396,7 +413,7 @@
           "tier": "tier2_policy",
           "source": "First Federal Bank & Trust Security Matters",
           "sourceUrl": "https://www.efirstfederal.bank/security-matters",
-          "quote": "Passkeys are designed to resist phishing attacks and eliminate the need to remember passwords. All multi-factor authentication methods provide better protection than using only a password. For the strongest protection, we recommend Security Keys, Passkeys, or Authenticator Apps.",
+          "quote": "Passkeys are designed to resist phishing attacks and eliminate the need to remember passwords.",
           "verifiedDate": "2026-12-29"
         },
         "hardwareKeySupported": {
@@ -404,7 +421,7 @@
           "tier": "tier2_policy",
           "source": "First Federal Bank & Trust Security Matters",
           "sourceUrl": "https://www.efirstfederal.bank/security-matters",
-          "quote": "Security Key (such as a YubiKey®): Security keys are specifically designed to protect against phishing and account takeover attacks and provide the highest level of account security.",
+          "quote": "Security keys are specifically designed to protect against phishing and account takeover attacks and provide the highest level of account security.",
           "verifiedDate": "2026-12-29"
         },
         "authenticatorAppSupported": {
@@ -412,7 +429,7 @@
           "tier": "tier2_policy",
           "source": "First Federal Bank & Trust Security Matters",
           "sourceUrl": "https://www.efirstfederal.bank/security-matters",
-          "quote": "Authenticator App (Microsoft Authenticator or Google Authenticator): Provides stronger protection than text messages while remaining easy to use.",
+          "quote": "Provides stronger protection than text messages while remaining easy to use.",
           "verifiedDate": "2026-12-29"
         }
       }
@@ -540,21 +557,620 @@
           "sourceUrl": "https://sacovalley.org/digital-banking-upgrade/",
           "quote": "Passkeys offer a simpler, more secure way to sign in using your device’s built-in security features, such as Face ID, fingerprint login, or a security key.",
           "verifiedDate": "2026-12-29"
-        },
-        "hardwareKeySupported": {
+        }
+      }
+    },
+    "ameriprise.com": {
+      "brand": "Ameriprise Bank, FSB",
+      "claims": {
+        "passkeysSupported": {
           "value": true,
           "tier": "tier2_policy",
-          "source": "Saco Valley Credit Union Digital Banking Upgrade",
-          "sourceUrl": "https://sacovalley.org/digital-banking-upgrade/",
-          "quote": "Passkeys offer a simpler, more secure way to sign in using your device’s built-in security features, such as Face ID, fingerprint login, or a security key.",
+          "source": "Passkey FAQ | Ameriprise Financial (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.ameriprise.com/customer-service/passkey-faq",
+          "quote": "Passkeys unlock your device using your biometrics or a PIN. Unlike passwords, passkeys can only exist on a user’s device(s) to log in to websites and apps.",
+          "contentSha256": "f13f226353e21405d809cafe17fab8d5b55ca9216fca51e6a95996a644303ce6",
           "verifiedDate": "2026-12-29"
         },
-        "noWeakKbaRecovery": {
+        "securityAlerts": {
           "value": true,
           "tier": "tier2_policy",
-          "source": "Saco Valley Credit Union Digital Banking Upgrade",
-          "sourceUrl": "https://sacovalley.org/digital-banking-upgrade/",
-          "quote": "As part of the upgrade, security images, phrases, and challenge questions will be replaced with a one-time verification code sent by text message or email.",
+          "source": "How you can protect your information | Ameriprise Financial (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.ameriprise.com/privacy-security-fraud/protect-yourself",
+          "quote": "Be sure to add a mobile number, which will help you verify your identity, recover your account or receive security alerts.",
+          "contentSha256": "c9357a9158d7d7e990a3b951415eade96efc814f9f521202e8ccd1e2abca1bfa",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "axosbank.com": {
+      "brand": "Axos Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Online Banking Support | Axos Personal Banking (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.axosbank.com/personal/support/online-banking",
+          "quote": "Turn on alerts and get real-time updates on your account activity. Get notified via text, push notifications, or email – it’s all up to you!",
+          "contentSha256": "fc5245576eddb1636861cf5d91c09a4c9d1cd7d8fbaf05f824585cab18a34e19",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "bankmerchants.com": {
+      "brand": "Merchants Bank of Indiana",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Digital Banking - Merchants Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://bankmerchants.com/digital-banking/",
+          "quote": "Set up custom alerts for transactions, balances, and deposits.",
+          "contentSha256": "c8ea56acc1a6debe0883121ba89090a8227b3b3f45e182f65d954db9e6d7a4f1",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "bankwithunited.com": {
+      "brand": "United Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Online Banking (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.bankwithunited.com/online-banking.html",
+          "quote": "Stay in control of your finances and banking activity with custom alerts. Easily set up notifications for balance changes, transfers, and service alerts.",
+          "contentSha256": "7c9c733c51ad6a09d416ba3f8bd9258b19ef340dc830e5287cedfda0b52bb79e",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "bannerbank.com": {
+      "brand": "Banner Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Digital Banking Demos | Banner Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.bannerbank.com/financial-resources/digital-banking-demos",
+          "quote": "Learn how to manage security alerts and create custom settings, history and transaction alerts.",
+          "contentSha256": "0066a1da294ce299213887ec8e169bfe13ed2a488d3e3d3447e59bba99375f63",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "cbna.com": {
+      "brand": "Community Bank, National Association",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Receiving Verification Code via Email - CBNA (local LLM + verbatim verified)",
+          "sourceUrl": "https://cbna.com/faq/receiving-verification-code-via-email",
+          "quote": "Any desktop or mobile authenticator app – an authenticator app is a third-party app that generates a one-time passcode. Authy is the preferred app and to register using Authy, you will need an email address and phone number.",
+          "contentSha256": "ba82c4a740bb2f5dd26f4be3b33af400da844c3cb87fbc5e038aeec7a6b5abcd",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "centier.com": {
+      "brand": "Centier Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Security &amp; Fraud Prevention | Centier Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.centier.com/resources/security",
+          "quote": "Easily set custom Security Alerts to notify you when your Debit Card PIN, password, or username has been changed, and more. View all of the Security Alert options available under Manage Alerts.",
+          "contentSha256": "81e5aa35947e5419418012f07280d0b8ae1c6a646232a966fdaf1e4a6e1920ef",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "citynational.com": {
+      "brand": "City National Bank of Florida",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Fraud and Security Center | City National Bank of Florida (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.citynational.com/resources/security-center-new",
+          "quote": "Notable examples encompass Google Authenticator and Microsoft Authenticator. By linking your online banking account to the app, it generates a code that you input during login.",
+          "contentSha256": "364f70cd625ea4ffd1ac3b42b678a96605494e33f7108398b952119b5da3ade0",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "commercebank.com": {
+      "brand": "Commerce Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Commerce Bank Challenge Accepted (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.commercebank.com/security-center/cardholder-security",
+          "quote": "When you sign up for Suspicious Card Activity Alerts in Online Banking, we will send you an Alert via text message if your Commerce Bank consumer debit or credit card transaction is flagged due to potential suspicious activity.",
+          "contentSha256": "7da4ef7ef9b2afac5d354e03afd355f0877d72f9fd6e78825414d490ee2797c3",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "dollar.bank": {
+      "brand": "Dollar Bank, Federal Savings Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Dollar Bank takes the security of your personal information seriously | Dollar B (local LLM + verbatim verified)",
+          "sourceUrl": "https://dollar.bank/security-center",
+          "quote": "If we notice any suspicious activity using your card, we'll send you a fraud alert text message with purchase details so you can easily review and respond.",
+          "contentSha256": "7c4cc348c56f0f50788a8fa9817c24fea075800c52bd1f7b20aa6dc885c2dd40",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "enterprisebank.com": {
+      "brand": "Enterprise Bank & Trust",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Online Banking | Enterprise Bank &amp; Trust (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.enterprisebank.com/personal/online-banking",
+          "quote": "Set up account alerts to help manage your money",
+          "contentSha256": "860514f1a5566b6703cd7131208f16e2012436562df42248b7e54b20cf206fe2",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "everbank.com": {
+      "brand": "EverBank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Online Security Tips &amp; Fraud Protection | EverBank (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.everbank.com/security",
+          "quote": "Choose the ones you find helpful, and we’ll send you alert notifications when something is happening with your account such as upcoming payments, unusual spending or withdrawals. You can change your preferences at any time.",
+          "contentSha256": "986df5f826d80f49792faa680c9a248a999901c5086b14103bfc062293bbd38d",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "fhb.com": {
+      "brand": "First Hawaiian Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "FHB Online | First Hawaiian Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.fhb.com/en/online-mobile-banking/online-banking",
+          "quote": "Stay up-to-date on your accounts & transactions with email, SMS or push notifications.",
+          "contentSha256": "cc8153de20c13339e8f856f947e22a1c09245b1f1b109f34755090a73386d854",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "firstcitizens.com": {
+      "brand": "First Citizens Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Digital Banking | Personal Online Banking | First Citizens Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.firstcitizens.com/personal/digital-banking",
+          "quote": "get security alerts on possible fraudulent activity and set up account and transaction alerts to stay one step ahead of identity theft",
+          "contentSha256": "da7c674b33f8cbb7eee2d4f4a8e2e844bbfeed131e699dbb662423f5b60997aa",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "hancockwhitney.com": {
+      "brand": "Hancock Whitney Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Digital Banking | Hancock Whitney Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.hancockwhitney.com/digital-banking",
+          "quote": "Always know what's happening with your bank accounts with account alerts.",
+          "contentSha256": "d33f5d70434c0e60a0b3d2500bee584c40b656b87cc26b79969456ec067c688f",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "happen.com": {
+      "brand": "Happen Bank, National Association",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Set Up Two-Factor Authentication | Savings | Happen Bank, formerly LendingClub (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.happen.com/help/savings-accounts-and-cds-faq/how-do-i-set-up-the-login-authentication",
+          "quote": "If you want to add an authenticator app for two-factor authentication, select An app on your phone .",
+          "contentSha256": "c2df0158f16650face3f9c5959a34fa54b96ec2c65d330f07b9d4549bc0f85ca",
+          "verifiedDate": "2026-12-29"
+        },
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Manage Account Alerts | Checking | Happen Bank, formerly LendingClub (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.happen.com/help/checking-accounts-faq/how-do-i-manage-alerts-2",
+          "quote": "Set your delivery preference. Create your custom alert.",
+          "contentSha256": "1fecd65915ffc735183e82833648b19b5bcc84a6b90242cd1f74111b40de7b81",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "iccu.com": {
+      "brand": "Idaho Central Credit Union",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "What Is Multi-Factor Authentication (MFA) and How Can It Protect My Bank Account (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.iccu.com/blog/financial-education/what-is-multi-factor-authentication-mfa-and-how-can-it-protect-my-bank-account/",
+          "quote": "To receive push notifications whenever someone logs in to your account, click More > Tools and Services > Alerts > Authentication. Choose to be notified via email and/or push notification.",
+          "contentSha256": "9e511866ea963dcd6e41271cfa1c44a04c5f6e3200e115f3d2220e052a60b5ff",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "liberty-bank.com": {
+      "brand": "Liberty Bank",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Personal Digital Banking in CT | Liberty Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.liberty-bank.com/personal/personal-digital-banking",
+          "quote": "you can enable your favorite authentication apps, including Google Authenticator, Authy and Duo",
+          "contentSha256": "1d434a173a3829d7adc7b94dc9b2083826de16d16ffee9719cf27c2df888baf6",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "mcbankny.com": {
+      "brand": "Metropolitan Commercial Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Personal Online Banking | Metropolitan Commercial Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://mcbankny.com/personal/personal-online-banking/",
+          "quote": "Set up personalized account alerts and monitor transactions with real-time notifications.",
+          "contentSha256": "239e134c8f2e3d1e220933091bb1ac41a505d611a67cd7a854b097ce3e09bb23",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "mechanicsbank.com": {
+      "brand": "Mechanics Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Manage Your Account | Mechanics Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.mechanicsbank.com/personal/digital-banking/",
+          "quote": "Alerts to let you know when your balance drops, deposits are made and more via email, text or push notification",
+          "contentSha256": "905d34c748538a993e45a3c05eff2ec672ac6a663891c28ede871fed7d4890ed",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "midfirst.com": {
+      "brand": "MidFirst Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Online Banking FAQs | Financial Resources (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.midfirst.com/financial-resources/faqs/online-banking",
+          "quote": "Alert messages notify you of specified changes affecting your accounts. You can receive these alert notifications via email or text message (select alerts only).",
+          "contentSha256": "e490118eaafe9388eaf1dc40d35800fc92c8003027d4ff769c5ce4f69a8ad066",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "midflorida.com": {
+      "brand": "Midflorida Credit Union",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Online Banking Made Easy | MIDFLORIDA Credit Union (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.midflorida.com/services/online-banking",
+          "quote": "set up customizable account alerts to stay informed on account activity, low balances and large transactions",
+          "contentSha256": "240e7e26c35e6cde50dc44bc2bc0b97f5606e482afa152263a14d5cee641e72d",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "mtb.com": {
+      "brand": "M&T Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Adding Account Alerts | Account Alerts demo (local LLM + verbatim verified)",
+          "sourceUrl": "https://digitalambassador.mtb.com/en/course/start/public-account-alerts/emulator-public-adding-account-alerts/emulator",
+          "quote": "Learn how to enable individual alerts on your account using the mobile app.",
+          "contentSha256": "58b557b261c6c03ef07ffdb81a36cb3968728242002c2ae4b4cb19c856430c3c",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "ozk.com": {
+      "brand": "Bank OZK",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Mobile &amp; Online Banking | Bank OZK (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.ozk.com/mobile-online-banking/",
+          "quote": "enjoy personalized reporting and set up real-time alerts.",
+          "contentSha256": "af5529d944780a2e2f54cc1d21895543018055aeba515bd6d9f59922a1c575e0",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "patelco.org": {
+      "brand": "Patelco Credit Union",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "What Is Two-Factor Authentication &amp; Why Use 2FA | Patelco (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.patelco.org/financial-wellness/fraud-center/two-factor-authentication-2fa",
+          "quote": "You can choose to receive that code through a text message , an authenticator app (such as Google Authenticator or Authy), or a phone call",
+          "contentSha256": "62bebdb855a3d140934580f30c06032e56325812c3bfcbf9c3ce37655cedda55",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "peoplesbancorp.com": {
+      "brand": "Peoples Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Personal Online Banking Options | Peoples Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.peoplesbancorp.com/personal/banking/online-banking/",
+          "quote": "Play a how-to video to set up account alerts.",
+          "contentSha256": "f9a27546d2ddc7fbe68d811d64b6968443d82a98c51980473ebb38951b80acb8",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "popular.com": {
+      "brand": "Banco Popular de Puerto Rico",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Security Center – Learn How to Protect Yourself from Fraud | Popular (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.popular.com/en/security/",
+          "quote": "Activate the Mi Banco Alerts 1 service to receive alerts via push notifications, email or text message (SMS) about your account and cards' activity.",
+          "contentSha256": "298a62d801cde2a2cbab35befc79a544db1e5c4271eca5e7230f9204cbe9b459",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "prosperitybankusa.com": {
+      "brand": "Prosperity Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Digital Services | Prosperity Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.prosperitybankusa.com/digital-banking/",
+          "quote": "The app allows you to create transaction alerts and gives you the ability to define when, where, and how your debit cards are used.",
+          "contentSha256": "ea315338afb7b41c28ab802417ae35116ae8034a1b82ffd7f3b25ed09df31e53",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "psecu.com": {
+      "brand": "Pennsylvania State Employees Credit Union",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Protect Your PSECU Account | Fraud Prevention Tips | PSECU (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.psecu.com/fraud",
+          "quote": "Enroll in free account alerts via our digital banking platform for real-time notifications on account activities.",
+          "contentSha256": "373cda3ff5a1fe388d1806f54eeb7e23e8a073edf0cefa1509189fb663cb41a1",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "rbfcu.org": {
+      "brand": "Randolph-Brooks Federal Credit Union (RBFCU)",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Digital Banking Privacy &amp; Security | RBFCU - Credit Union (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.rbfcu.org/privacy-security",
+          "quote": "RBFCU offers MFA with an authenticator app",
+          "contentSha256": "a58972061d1324102bdc5ca69e93e3c4b1fadb2b96f153ee8ce921a381df261e",
+          "verifiedDate": "2026-12-29"
+        },
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Digital Banking Privacy &amp; Security | RBFCU - Credit Union (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.rbfcu.org/privacy-security",
+          "quote": "Set up customizable Alerts to keep track of your accounts and transactions by text message and/or email.",
+          "contentSha256": "a58972061d1324102bdc5ca69e93e3c4b1fadb2b96f153ee8ce921a381df261e",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "redwoodcu.org": {
+      "brand": "Redwood Credit Union",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Digital Banking Resource Center - Redwood Credit Union (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.redwoodcu.org/resources/digital-banking-resource-center/",
+          "quote": "Learn how to set up notifications for the account activities that are most important to you.",
+          "contentSha256": "0b4fa505031c94fb613758cf0df838309584914288d67d501b73cb361c4dbd3d",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "rocklandtrust.com": {
+      "brand": "Rockland Trust Company",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Business Security & Fraud Resources › Rockland Trust (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.rocklandtrust.com/business-fraud-and-security-resources",
+          "quote": "Set up account alerts for ACH and wire notifications, balance notifications, and transaction alerts.",
+          "contentSha256": "f3215413740ed5989b812edfe42f9dd0e6ab456c072e4b652b53ef231956d8b9",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "schoolsfirstfcu.org": {
+      "brand": "SchoolsFirst Federal Credit Union",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Fraud &amp; Security | SchoolsFirst FCU (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.schoolsfirstfcu.org/fraud/",
+          "quote": "Sign up for account alerts to receive immediate notifications of suspicious activity.",
+          "contentSha256": "59fbff13d78628d6173843aab102e9a156871d894a3c73204f172ee9c25a1197",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "ssfcu.org": {
+      "brand": "Security Service Credit Union",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Account Protection Blog | Security Service (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.ssfcu.org/account-services/fraud-awareness/blogs/account-protection-features",
+          "quote": "Account Alerts are notifications to alert you of activity on your checking or savings account. You can set up email, text, or push notifications when your account balance goes over or under a specific balance, receives an ACH deposit, or makes an ACH withdrawal.",
+          "contentSha256": "a7f69db5f548f096eeaea4c78d39c260bc3bc0da23fb905e5b49ef33371c1967",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "starone.org": {
+      "brand": "Star One Credit Union",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Instant Pay: Send and Receive Money 24/7 | Star One (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.starone.org/bank/digital-banking/instant-pay",
+          "quote": "Yes, you will receive transaction confirmations by email, text message, and in-app push notification.",
+          "contentSha256": "da16e256a17fc580be29774eb1e9b7941b559e14915347214b47415eecf5b486",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "texascapitalbank.com": {
+      "brand": "Texas Capital Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Online Banking Guide | Texas Capital Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://texascapitalbank.com/personal-banking/online-banking-guide",
+          "quote": "Log in and tap \"Alerts,\" select \"New Alert\" from the menu and follow the prompts to set custom alerts.",
+          "contentSha256": "583fe340a022674005d4c7eed279c7e07987840e8236a5820ba786e47d715076",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "trustmark.com": {
+      "brand": "Trustmark Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Online and Mobile Banking Safety: Account Alerts (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.trustmark.com/advice/2022/8/online-and-mobile-banking-safety--account-alerts",
+          "quote": "Additional functionality within the myTrustmark app allows you to enable or disable push notifications for security, account and transaction alerts.",
+          "contentSha256": "27c2003a6d3bbd4d2850aa2e1f21ec8ec32edd1812d0739546693dd2f13c86c4",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "ucbi.com": {
+      "brand": "United Community Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Digital Banking | Mobile Banking App (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.ucbi.com/personal-banking/digital-banking",
+          "quote": "So we make sure you’re the first to know about every activity in your account. Simply set the alerts you’d like to receive in the settings menu of your online banking account to start receiving real-time alerts to your email or phone.",
+          "contentSha256": "cedf0b27c3ac2d414cf7530560dbc2da80cb61ae57781bf9724049b830bb3afa",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "unfcu.org": {
+      "brand": "United Nations Credit Union",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Enable or disable an authenticator app | UNFCU (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.unfcu.org/help/enable-disable-google-authenticator/",
+          "quote": "Download the authenticator app of your choice from the app store.",
+          "contentSha256": "f23f9d796b02be03f330e54b9952275f3163a8f476401cc83187bfe49f40d09f",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "us.hsbc.com": {
+      "brand": "HSBC Bank USA",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Security Center | Privacy &amp; Security - HSBC Bank USA (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.us.hsbc.com/help/security/",
+          "quote": "Keep your account safe with fraud alerts",
+          "contentSha256": "e3ba69714a923c26f6fe604d16f49bcd97139ef510a1a2a9ca11193a99077e77",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "vystarcu.org": {
+      "brand": "Vystar Credit Union",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Fraud Protection | VyStar Credit Union (local LLM + verbatim verified)",
+          "sourceUrl": "https://vystarcu.org/personal/resources/member-support/managing-your-account/fraud-protection",
+          "quote": "You can also set up your own alerts through Online & Mobile Banking for specific events, such as a low balance notification or a change to your password or contact information.",
+          "contentSha256": "9a9100f3fe9b8a50cbd33a3e26c4d93e60c76eb4ef39a323c6d6448ca1462a18",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "wsfsbank.com": {
+      "brand": "Wilmington Savings Fund Society, FSB",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Online Banking Archives - WSFS Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.wsfsbank.com/faq-category/online-banking/",
+          "quote": "Account, security, debit card and bill pay alerts can be set up by clicking Manage Alerts under the Customer Service tab.",
+          "contentSha256": "1383f4965c108850dd5aa65f9339e89118e19a2d198cab2aab808b9c60f3d49d",
           "verifiedDate": "2026-12-29"
         }
       }

@@ -11,8 +11,8 @@ body:
   - type: input
     id: bank
     attributes:
-      label: Bank name and FDIC CERT number
-      placeholder: "e.g., Example Bank, N.A. (FDIC CERT 12345)"
+      label: Institution name and FDIC CERT or NCUA Charter number
+      placeholder: "e.g., Example Bank, N.A. (FDIC CERT 12345) or Example Credit Union (NCUA Charter 5536)"
     validations:
       required: true
   - type: dropdown
