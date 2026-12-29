@@ -1,4 +1,5 @@
-// Writes sitemap.xml: main index, methodology, contribute views, all state views, and top 200 largest banks (lab rule 23).
+// Writes sitemap.xml: main index, methodology, contribute views, institution-type views, all state views,
+// and top 200 largest U.S. banks & credit unions (lab rule 23).
 // Run by build.sh: node tools/build-sitemap.js <output file>.
 'use strict';
 const fs = require('fs');
@@ -11,14 +12,16 @@ function build() {
   const idx = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/index.json'), 'utf8'));
   const d = idx.builtDate || new Date().toISOString().slice(0, 10);
   const topByAssets = [...idx.banks]
-    .sort((a, b) => ((b.assetsBillions || 0) - (a.assetsBillions || 0)) || (a.cert - b.cert))
+    .sort((a, b) => ((b.assetsBillions || 0) - (a.assetsBillions || 0)) || a.id.localeCompare(b.id))
     .slice(0, 200);
   const urls = [
     `${SITE}/`,
+    `${SITE}/?inst=bank`,
+    `${SITE}/?inst=credit-union`,
     `${SITE}/?tab=methodology`,
     `${SITE}/?tab=contribute`,
     ...(idx.states || []).map((st) => `${SITE}/?state=${st.code}`),
-    ...topByAssets.map((b) => `${SITE}/?bank=${b.cert}`)
+    ...topByAssets.map((b) => `${SITE}/?bank=${b.cert != null ? b.cert : b.id}`)
   ];
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +

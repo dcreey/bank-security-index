@@ -33,7 +33,9 @@ function runAudit() {
   const nDoms = doms.length;
 
   // 1. Roster completeness & domain hygiene
-  if (banks.length < 3500) fail(`Bank count dropped below 3,500 (${banks.length}); possible FDIC API outage`);
+  if (banks.length < 7000) fail(`Institution count dropped below 7,000 (${banks.length}); possible FDIC or NCUA fetch outage`);
+  if ((index.stats.fdicBankCount || 0) < 3500) fail(`FDIC bank count dropped below 3,500 (${index.stats.fdicBankCount})`);
+  if ((index.stats.ncuaCreditUnionCount || 0) < 3000) fail(`NCUA credit union count dropped below 3,000 (${index.stats.ncuaCreditUnionCount})`);
   const badDomains = roster.banks.filter((b) => /^w{2,4}\./i.test(b.domain) || !b.domain.includes('.') || /\s/.test(b.domain));
   if (badDomains.length) fail(`${badDomains.length} malformed domains in roster: ${badDomains.slice(0, 5).map((b) => b.domain).join(', ')}`);
 
@@ -63,7 +65,7 @@ function runAudit() {
   for (const fb of Object.values(feeds.banks || {})) {
     if (fb.bountyTargets && Array.isArray(fb.bountyTargets.matchedDomains)) {
       for (const m of fb.bountyTargets.matchedDomains) {
-        const clean = m.toLowerCase().replace(/^\*\./, '').replace(/^www\./, '');
+        const clean = m.toLowerCase().replace(/^https?:\/\//, '').split(/[/?#]/)[0].replace(/^\*\./, '').replace(/^www\./, '');
         if (clean.split('.').length > 2 && !/\.(?:com\.pr|co\.uk|us\.com)$/.test(clean)) vendorBountySubdomains++;
       }
     }
@@ -99,7 +101,7 @@ function runAudit() {
   };
   const seenDomains = new Set();
   for (const b of roster.banks) {
-    const fb = feeds.banks[String(b.cert)] || {};
+    const fb = feeds.banks[b.id] || feeds.banks[String(b.cert)] || {};
     const sc = (scans.domains && scans.domains[b.domain]) || null;
     if (fb.hstsPreload && fb.hstsPreload.preloaded) {
       if (fb.hstsPreload.scope === 'domain') reconciliation.hstsPreloadDomain++;

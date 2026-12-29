@@ -1,28 +1,39 @@
 #!/usr/bin/env node
-// Fetches ALL active FDIC-insured U.S. banks with a valid public website from the official FDIC BankFind Suite API
-// (Public Domain), merges curated consumer-domain overrides (data/overrides.json), and matches license-clean open
-// datasets:
+// Fetches ALL active FDIC-insured U.S. banks (FDIC BankFind Suite API) AND ALL active federally insured U.S. credit
+// unions (NCUA Quarterly Call Report ZIP), merges curated consumer-domain overrides (data/overrides.json), and
+// matches license-clean open security datasets:
+// - FDIC BankFind Suite API (Public Domain — U.S. Government)
+// - NCUA 5300 Call Report Quarterly Data (Public Domain — U.S. Government)
 // - 2FA Directory v4 (CC-BY-4.0 — https://2fa.directory)
 // - Passkeys Directory / 2FA Directory Passkeys API (CC-BY-4.0 — https://passkeys.2fa.directory)
 // - Dashlane Passkeys Resources (MIT — https://github.com/Dashlane/passkeys-resources)
 // - disclose.io DIODB (CC0-1.0 — https://disclose.io)
 // - bounty-targets-data (MIT — https://github.com/arkadiyt/bounty-targets-data)
+// - Chromium HSTS Preload List (BSD-3-Clause — https://hstspreload.org)
 // Writes data/roster.json and data/feeds.json. Zero npm dependencies (Node 22+).
 'use strict';
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { parseChromiumHstsPreload } = require('../lib/parsers');
+const { writeLinePerEntryJson } = require('./json-format');
 
 const ROOT = path.join(__dirname, '..');
 const OVERRIDES_PATH = path.join(ROOT, 'data/overrides.json');
 const ROSTER_PATH = path.join(ROOT, 'data/roster.json');
 const FEEDS_PATH = path.join(ROOT, 'data/feeds.json');
+const NCUA_ZIP_PATH = path.join(ROOT, 'cache/ncua.zip');
 
 const SOURCES = {
   fdic: {
     name: 'FDIC BankFind Suite API',
     license: 'Public Domain (U.S. Government)',
     url: 'https://banks.data.fdic.gov'
+  },
+  ncua: {
+    name: 'NCUA Quarterly Call Report Data',
+    license: 'Public Domain (U.S. Government)',
+    url: 'https://ncua.gov/analysis/credit-union-corporate-call-report-data/quarterly-data'
   },
   twofaDirectory: {
     name: '2FA Directory (API v4)',
@@ -49,10 +60,11 @@ const SOURCES = {
     feedUrl: 'https://raw.githubusercontent.com/disclose/diodb/master/program-list.json'
   },
   bountyTargets: {
-    name: 'bounty-targets-data',
+    name: 'bounty-targets-data (HackerOne & Bugcrowd)',
     license: 'MIT',
     url: 'https://github.com/arkadiyt/bounty-targets-data',
-    feedUrl: 'https://raw.githubusercontent.com/arkadiyt/bounty-targets-data/main/data/domains.txt'
+    hackeroneUrl: 'https://raw.githubusercontent.com/arkadiyt/bounty-targets-data/main/data/hackerone_data.json',
+    bugcrowdUrl: 'https://raw.githubusercontent.com/arkadiyt/bounty-targets-data/main/data/bugcrowd_data.json'
   },
   hstsPreload: {
     name: 'Chromium HSTS Preload List',
@@ -71,10 +83,16 @@ async function fetchJson(url) {
 }
 
 async function fetchText(url) {
-  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
+  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(35000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return res.text();
 }
+
+const SHARED_THIRD_PARTY_HOSTS = new Set([
+  'facebook.com', 'fb.com', 'instagram.com', 'linkedin.com', 'twitter.com', 'x.com', 'youtube.com',
+  'google.com', 'sites.google.com', 'wixsite.com', 'wix.com', 'wordpress.com', 'weebly.com',
+  'squarespace.com', 'blogspot.com', 'godaddysites.com', 'myshopify.com', 'linktr.ee'
+]);
 
 function cleanDomain(raw) {
   if (!raw) return '';
@@ -84,10 +102,13 @@ function cleanDomain(raw) {
     .split(/[/?#]/)[0]
     .replace(/:\d+$/, '')
     .replace(/\.+$/, '')
-    .replace(/^w{2,4}\./, ''); // fixes FDIC typos like wwww.colobank.com & wwww.queenstownbank.com
+    .replace(/^w{2,4}\./, ''); // fixes FDIC/NCUA typos like wwww.colobank.com
   if (!s || !s.includes('.') || /[^a-z0-9.-]/.test(s) || s.startsWith('-') || s.startsWith('.')) return '';
   const parts = s.split('.');
   if (parts.some((p) => !p.length) || parts[parts.length - 1].length < 2) return '';
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(s)) return '';
+  const reg = registrableDomain(s);
+  if (SHARED_THIRD_PARTY_HOSTS.has(s) || SHARED_THIRD_PARTY_HOSTS.has(reg)) return '';
   return s;
 }
 
@@ -110,6 +131,58 @@ function extractHost(urlStr) {
   }
 }
 
+const ACRONYMS = new Set(['FCU', 'CU', 'USA', 'US', 'IBM', 'MIT', 'NASA', 'SECU', 'BECU', 'RBFCU', 'LMCU', 'ICCU', 'MACU', 'GTE', 'GE', 'AT&T', 'IBEW', 'USPS', 'NY', 'LA', 'TX', 'CA', 'NC', 'VA', 'OH', 'PA', 'IL', 'MI', 'FL', 'WI', 'MN', 'WA', 'OR', 'CO', 'UT', 'AZ', 'NJ', 'MA', 'CT', 'MD', 'DC', 'GA', 'AL', 'TN', 'KY', 'IN', 'MO', 'KS', 'IA', 'NE', 'OK', 'AR', 'MS', 'SC', 'WV', 'ME', 'NH', 'VT', 'RI', 'DE', 'SD', 'ND', 'MT', 'ID', 'WY', 'NV', 'NM', 'AK', 'HI', 'PR', 'VI']);
+const SMALL_WORDS = new Set(['of', 'and', 'the', 'for', 'in', 'at', 'by', 'on', 'to']);
+
+function titleCaseCuName(raw) {
+  const s = String(raw || '').trim().replace(/\s+/g, ' ');
+  if (!s) return '';
+  const words = s.split(' ');
+  const out = words.map((w, idx) => {
+    const bare = w.replace(/[^A-Za-z0-9&]/g, '').toUpperCase();
+    if (ACRONYMS.has(bare)) return w.toUpperCase();
+    const low = w.toLowerCase();
+    if (idx > 0 && SMALL_WORDS.has(low)) return low;
+    return low.replace(/(^|[-/'(])([a-z])/g, (_, pre, ch) => pre + ch.toUpperCase());
+  }).join(' ');
+  // Append "Credit Union" if the official NCUA short name omits it (e.g. "SCHOOLSFIRST", "THE GOLDEN 1")
+  if (!/\b(credit union|fcu|cu)\b/i.test(out)) return `${out} Credit Union`;
+  return out;
+}
+
+function parseCsv(text) {
+  const lines = text.split(/\r?\n/).filter(Boolean);
+  if (!lines.length) return [];
+  const parseLine = (l) => {
+    const out = [];
+    let cur = '';
+    let inQ = false;
+    for (let i = 0; i < l.length; i++) {
+      const ch = l[i];
+      if (ch === '"') {
+        if (inQ && l[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = !inQ;
+      } else if (ch === ',' && !inQ) {
+        out.push(cur);
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur);
+    return out;
+  };
+  const head = parseLine(lines[0]).map((h) => h.trim().toUpperCase());
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const vals = parseLine(lines[i]);
+    const obj = {};
+    for (let j = 0; j < head.length; j++) obj[head[j]] = vals[j] || '';
+    rows.push(obj);
+  }
+  return rows;
+}
+
 async function fetchAllActiveFdic() {
   const rows = [];
   let indexTimestamp = null;
@@ -123,6 +196,51 @@ async function fetchAllActiveFdic() {
     if (data.data.length < 1000) break;
   }
   return { rows, indexTimestamp };
+}
+
+async function fetchAllActiveNcua() {
+  // Discover latest quarterly Call Report ZIP URL directly from NCUA's quarterly-data page
+  const pageHtml = await fetchText(SOURCES.ncua.url);
+  const matches = [...pageHtml.matchAll(/href="(\/files\/publications\/analysis\/call-report-data-(\d{4}-\d{2})\.zip)"/gi)];
+  matches.sort((a, b) => b[2].localeCompare(a[2]));
+  const latestRel = matches.length ? matches[0][1] : '/files/publications/analysis/call-report-data-2026-09.zip';
+  const latestQuarter = matches.length ? matches[0][2] : '2026-09';
+  const zipUrl = `https://ncua.gov${latestRel}`;
+
+  fs.mkdirSync(path.dirname(NCUA_ZIP_PATH), { recursive: true });
+  // Reuse cached ZIP if downloaded within the last 12 hours unless --refresh is passed
+  const freshCache = !process.argv.includes('--refresh') && fs.existsSync(NCUA_ZIP_PATH) && (Date.now() - fs.statSync(NCUA_ZIP_PATH).mtimeMs < 12 * 3600 * 1000);
+  if (!freshCache) {
+    const res = await fetch(zipUrl, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${zipUrl}`);
+    const buf = Buffer.from(await res.arrayBuffer());
+    fs.writeFileSync(NCUA_ZIP_PATH, buf);
+  }
+
+  const readZipFile = (name) => execFileSync('unzip', ['-p', NCUA_ZIP_PATH, name], { encoding: 'utf8', maxBuffer: 40 * 1024 * 1024 });
+  const foicu = parseCsv(readZipFile('FOICU.txt'));
+  const fs220d = parseCsv(readZipFile('FS220D.txt'));
+  const fs220 = parseCsv(readZipFile('FS220.txt'));
+  const fs220s = parseCsv(readZipFile('FS220S.txt'));
+
+  const webByCu = new Map(fs220d.map((r) => [r.CU_NUMBER, r.ACCT_891 || '']));
+  const assetByCu = new Map(fs220.map((r) => [r.CU_NUMBER, Number(r.ACCT_010 || 0)]));
+  const depByCu = new Map(fs220.map((r) => [r.CU_NUMBER, Number(r.ACCT_018 || 0)]));
+  const virtualByCu = new Map(fs220s.map((r) => [r.CU_NUMBER, String(r.ACCT_PL0001 || '').trim() === '1' || /^true$/i.test(String(r.ACCT_PL0001 || '').trim())]));
+
+  const rows = foicu.map((r) => ({
+    cuNumber: Number(r.CU_NUMBER),
+    fedRssd: String(r.RSSD || '').trim(),
+    legalName: String(r.CU_NAME || '').trim(),
+    city: String(r.CITY || '').trim() || null,
+    state: String(r.STATE || '').trim().toUpperCase() || null,
+    assetsDollars: assetByCu.get(r.CU_NUMBER) || 0,
+    depositsDollars: depByCu.get(r.CU_NUMBER) || 0,
+    webaddr: (webByCu.get(r.CU_NUMBER) || '').trim(),
+    virtualOnly: Boolean(virtualByCu.get(r.CU_NUMBER)),
+    cycleDate: r.CYCLE_DATE || null
+  }));
+  return { rows, quarter: latestQuarter, zipUrl };
 }
 
 function buildDiscloseIndex(programs) {
@@ -151,29 +269,47 @@ function buildDiscloseIndex(programs) {
   return byDomain;
 }
 
-// Only match bank-wide bounty scope entries (exact apex domain, www.<domain>, or wildcard *.<domain>).
-// Rejects white-labeled SaaS vendor subdomains like newaccounts-admin.<bank>.com or billpay.<bank>.com
-// that belong to a third-party banking vendor's bounty program rather than the bank itself.
-function buildBountyIndex(lines) {
+// Index structured HackerOne + Bugcrowd programs from bounty-targets-data.
+// Skips multi-client banking SaaS vendor programs (>200 targets, e.g. Fiserv with 12,429 client domains)
+// and only matches apex / www / wildcard scopes so community banks/CUs don't get false-positive VDP credit.
+function buildBountyIndex(h1Programs, bcPrograms) {
   const byApex = new Map();
-  for (const rawLine of lines) {
-    const line = rawLine.trim().toLowerCase();
-    if (!line) continue;
-    const isWild = line.startsWith('*.');
-    const clean = cleanDomain(isWild ? line.slice(2) : line);
-    if (!clean) continue;
-    const reg = registrableDomain(clean);
-    // Must be the registrable domain itself (either apex, www.<apex>, or *.<apex>)
-    if (clean !== reg) continue;
-    if (!byApex.has(reg)) byApex.set(reg, []);
-    const arr = byApex.get(reg);
-    if (arr.length < 5 && !arr.includes(rawLine.trim())) arr.push(rawLine.trim());
-  }
+  const ingest = (programs, platform) => {
+    for (const p of programs || []) {
+      const inScope = (p.targets && Array.isArray(p.targets.in_scope)) ? p.targets.in_scope : [];
+      if (!inScope.length || inScope.length > 200) continue; // skip multi-client vendor programs like Fiserv
+      const progName = p.name || p.handle || platform;
+      const progUrl = p.url || SOURCES.bountyTargets.url;
+      const offersBounty = Boolean(p.offers_bounties || p.max_payout > 0);
+      for (const t of inScope) {
+        const raw = String(t.asset_identifier || t.target || '').trim().toLowerCase();
+        if (!raw || /\s/.test(raw)) continue;
+        const clean = cleanDomain(raw.replace(/^\*\./, ''));
+        if (!clean) continue;
+        const reg = registrableDomain(clean);
+        if (clean !== reg) continue; // exact apex, www.<apex>, or *.<apex> only
+        if (!byApex.has(reg)) {
+          byApex.set(reg, {
+            programName: progName,
+            platform,
+            programUrl: progUrl,
+            offersBounty,
+            matchedDomains: [raw]
+          });
+        } else {
+          const cur = byApex.get(reg);
+          if (cur.matchedDomains.length < 5 && !cur.matchedDomains.includes(raw)) cur.matchedDomains.push(raw);
+        }
+      }
+    }
+  };
+  ingest(h1Programs, 'HackerOne');
+  ingest(bcPrograms, 'Bugcrowd');
   return byApex;
 }
 
-function domainsFor(bank) {
-  const raw = [bank.domain, ...(bank.altDomains || [])].filter(Boolean);
+function domainsFor(inst) {
+  const raw = [inst.domain, ...(inst.altDomains || [])].filter(Boolean);
   const out = [];
   for (const d of raw) {
     if (!out.includes(d)) out.push(d);
@@ -196,58 +332,38 @@ async function main() {
   const fetchedAt = new Date().toISOString();
   const fetchedDate = fetchedAt.slice(0, 10);
 
-  console.log('Fetching ALL active FDIC institutions and open security feeds...');
-  const [fdicRes, twofaRes, passkeysRes, dashlaneRes, discloseRes, bountyText, hstsPreloadText] = await Promise.all([
+  console.log('Fetching ALL active FDIC banks, ALL active NCUA credit unions, and open security feeds...');
+  const [fdicRes, ncuaRes, twofaRes, passkeysRes, dashlaneRes, discloseRes, h1Res, bcRes, hstsPreloadText] = await Promise.all([
     fetchAllActiveFdic(),
+    fetchAllActiveNcua(),
     fetchJson(SOURCES.twofaDirectory.feedUrl),
     fetchJson(SOURCES.passkeysDirectory.feedUrl),
     fetchJson(SOURCES.dashlanePasskeys.feedUrl),
     fetchJson(SOURCES.discloseIo.feedUrl),
-    fetchText(SOURCES.bountyTargets.feedUrl),
+    fetchJson(SOURCES.bountyTargets.hackeroneUrl),
+    fetchJson(SOURCES.bountyTargets.bugcrowdUrl),
     fetchText(SOURCES.hstsPreload.feedUrl)
   ]);
 
   const dashlaneSet = new Set((Array.isArray(dashlaneRes) ? dashlaneRes : []).map((d) => String(d).toLowerCase()));
   const discloseIdx = buildDiscloseIndex(Array.isArray(discloseRes) ? discloseRes : []);
-  const bountyIdx = buildBountyIndex(bountyText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
+  const bountyIdx = buildBountyIndex(Array.isArray(h1Res) ? h1Res : [], Array.isArray(bcRes) ? bcRes : []);
   const hstsPreloadIdx = parseChromiumHstsPreload(hstsPreloadText);
 
   const rosterBanks = [];
   const feedBanks = {};
-  let skippedNoDomain = 0;
+  let fdicIncluded = 0;
+  let fdicSkippedNoDomain = 0;
+  let ncuaIncluded = 0;
+  let ncuaSkippedNoDomain = 0;
   let twofaCount = 0;
   let passkeyCount = 0;
   let vdpCount = 0;
   let hstsPreloadDomainCount = 0;
   let hstsPreloadTldCount = 0;
 
-  for (const d of fdicRes.rows) {
-    const cert = Number(d.CERT);
-    if (!Number.isInteger(cert) || cert <= 0) continue;
-    const ov = overrides[String(cert)] || {};
-    const fdicDomain = cleanDomain(d.WEBADDR);
-    const domain = ov.domain || fdicDomain;
-    if (!domain) {
-      skippedNoDomain++;
-      continue;
-    }
-    const altDomains = [...new Set([...(ov.altDomains || []), ...(fdicDomain && fdicDomain !== domain ? [fdicDomain] : [])])];
-    const type = ov.type || (d.OFFDOM === 0 ? 'online' : 'retail');
-    const brand = ov.brand || String(d.NAME || '').trim();
-
-    const emailDomain = ov.emailDomain || registrableDomain(domain);
-    const bankEntry = {
-      cert,
-      fedRssd: String(d.FED_RSSD || ''),
-      brand,
-      type,
-      domain,
-      emailDomain,
-      altDomains
-    };
-    rosterBanks.push(bankEntry);
-
-    const doms = domainsFor(bankEntry);
+  function attachFeeds(instEntry, baseFeed) {
+    const doms = domainsFor(instEntry);
     const twofa = matchObj(twofaRes, doms);
     const passkeys = matchObj(passkeysRes, doms);
     const dashlaneMatch = doms.find((x) => dashlaneSet.has(x)) || null;
@@ -255,33 +371,18 @@ async function main() {
     for (const x of doms) {
       if (discloseIdx.has(x)) { disclose = discloseIdx.get(x); break; }
     }
-    let bountyHits = [];
+    let bountyHit = null;
     for (const x of doms) {
-      if (bountyIdx.has(x)) { bountyHits = bountyIdx.get(x); break; }
+      if (bountyIdx.has(x)) { bountyHit = bountyIdx.get(x); break; }
     }
 
     if (twofa) twofaCount++;
     if ((passkeys && ((passkeys.entry.passwordless && passkeys.entry.passwordless !== 'unsupported') || (passkeys.entry.mfa && passkeys.entry.mfa !== 'unsupported'))) || dashlaneMatch) {
       passkeyCount++;
     }
-    if (disclose || bountyHits.length) vdpCount++;
+    if (disclose || bountyHit) vdpCount++;
 
-    const rec = {
-      fdic: {
-        cert,
-        fedRssd: String(d.FED_RSSD || ''),
-        legalName: d.NAME || null,
-        city: d.CITY || null,
-        state: d.STALP || null,
-        assetsThousands: d.ASSET != null ? Number(d.ASSET) : null,
-        depositsThousands: d.DEP != null ? Number(d.DEP) : null,
-        fdicWebaddr: d.WEBADDR || null,
-        charterClass: d.BKCLASS || null,
-        regulator: d.REGAGNT || null,
-        offices: d.OFFDOM != null ? Number(d.OFFDOM) : null,
-        reportDate: d.REPDTE || null
-      }
-    };
+    const rec = { ...baseFeed };
     if (twofa) {
       rec.twofaDirectory = {
         matchedDomain: twofa.matchedDomain,
@@ -316,10 +417,15 @@ async function main() {
     if (disclose) {
       rec.discloseIo = { ...disclose, sourceUrl: SOURCES.discloseIo.url, fetchedDate };
     }
-    if (bountyHits.length) {
-      rec.bountyTargets = { matchedDomains: bountyHits, listed: true, sourceUrl: SOURCES.bountyTargets.url, fetchedDate };
+    if (bountyHit) {
+      rec.bountyTargets = {
+        ...bountyHit,
+        listed: true,
+        sourceUrl: bountyHit.programUrl || SOURCES.bountyTargets.url,
+        fetchedDate
+      };
     }
-    const hstsPreload = hstsPreloadIdx.lookup(domain);
+    const hstsPreload = hstsPreloadIdx.lookup(instEntry.domain);
     if (hstsPreload) {
       if (hstsPreload.scope === 'domain') hstsPreloadDomainCount++;
       else hstsPreloadTldCount++;
@@ -329,32 +435,138 @@ async function main() {
         fetchedDate
       };
     }
-    feedBanks[String(cert)] = rec;
+    feedBanks[instEntry.id] = rec;
+  }
+
+  // 1. All active FDIC-insured banks
+  for (const d of fdicRes.rows) {
+    const cert = Number(d.CERT);
+    if (!Number.isInteger(cert) || cert <= 0) continue;
+    const id = `fdic-${cert}`;
+    const ov = overrides[id] || overrides[String(cert)] || {};
+    const fdicDomain = cleanDomain(d.WEBADDR);
+    const domain = ov.domain || fdicDomain;
+    if (!domain) {
+      fdicSkippedNoDomain++;
+      continue;
+    }
+    const altDomains = [...new Set([...(ov.altDomains || []), ...(fdicDomain && fdicDomain !== domain ? [fdicDomain] : [])])];
+    const type = ov.type || (d.OFFDOM === 0 ? 'online' : 'retail');
+    const brand = ov.brand || String(d.NAME || '').trim();
+    const emailDomain = ov.emailDomain || registrableDomain(domain);
+
+    const instEntry = {
+      id,
+      institutionType: 'bank',
+      registry: 'FDIC',
+      cert,
+      ncuaCharter: null,
+      fedRssd: String(d.FED_RSSD || ''),
+      brand,
+      type,
+      domain,
+      emailDomain,
+      altDomains
+    };
+    rosterBanks.push(instEntry);
+    fdicIncluded++;
+
+    attachFeeds(instEntry, {
+      fdic: {
+        cert,
+        fedRssd: String(d.FED_RSSD || ''),
+        legalName: d.NAME || null,
+        city: d.CITY || null,
+        state: d.STALP || null,
+        assetsThousands: d.ASSET != null ? Number(d.ASSET) : null,
+        depositsThousands: d.DEP != null ? Number(d.DEP) : null,
+        fdicWebaddr: d.WEBADDR || null,
+        charterClass: d.BKCLASS || null,
+        regulator: d.REGAGNT || null,
+        offices: d.OFFDOM != null ? Number(d.OFFDOM) : null,
+        reportDate: d.REPDTE || null
+      }
+    });
+  }
+
+  // 2. All active federally insured NCUA credit unions
+  for (const cu of ncuaRes.rows) {
+    if (!Number.isInteger(cu.cuNumber) || cu.cuNumber <= 0) continue;
+    const id = `ncua-${cu.cuNumber}`;
+    const ov = overrides[id] || {};
+    const ncuaDomain = cleanDomain(cu.webaddr);
+    const domain = ov.domain || ncuaDomain;
+    if (!domain) {
+      ncuaSkippedNoDomain++;
+      continue;
+    }
+    const altDomains = [...new Set([...(ov.altDomains || []), ...(ncuaDomain && ncuaDomain !== domain ? [ncuaDomain] : [])])];
+    const type = ov.type || (cu.virtualOnly ? 'online' : 'retail');
+    const brand = ov.brand || titleCaseCuName(cu.legalName);
+    const emailDomain = ov.emailDomain || registrableDomain(domain);
+
+    const instEntry = {
+      id,
+      institutionType: 'credit-union',
+      registry: 'NCUA',
+      cert: null,
+      ncuaCharter: cu.cuNumber,
+      fedRssd: cu.fedRssd || '',
+      brand,
+      type,
+      domain,
+      emailDomain,
+      altDomains
+    };
+    rosterBanks.push(instEntry);
+    ncuaIncluded++;
+
+    attachFeeds(instEntry, {
+      ncua: {
+        charterNumber: cu.cuNumber,
+        fedRssd: cu.fedRssd || '',
+        legalName: titleCaseCuName(cu.legalName),
+        city: cu.city,
+        state: cu.state,
+        assetsThousands: Math.round((cu.assetsDollars || 0) / 1000),
+        depositsThousands: Math.round((cu.depositsDollars || 0) / 1000),
+        ncuaWebaddr: cu.webaddr || null,
+        regulator: 'NCUA',
+        reportDate: ncuaRes.quarter
+      }
+    });
   }
 
   const uniqueDomains = new Set(rosterBanks.map((b) => b.domain)).size;
 
-  fs.writeFileSync(ROSTER_PATH, JSON.stringify({
-    schemaVersion: '1.0.0',
+  writeLinePerEntryJson(ROSTER_PATH, {
+    schemaVersion: '2.0.0',
     fetchedDate,
     totalActiveFdic: fdicRes.rows.length,
+    fdicIncluded,
+    fdicSkippedNoDomain,
+    totalActiveNcua: ncuaRes.rows.length,
+    ncuaIncluded,
+    ncuaSkippedNoDomain,
+    ncuaQuarter: ncuaRes.quarter,
     includedCount: rosterBanks.length,
-    skippedNoDomain,
     uniqueDomains,
     banks: rosterBanks
-  }) + '\n');
+  });
 
-  fs.writeFileSync(FEEDS_PATH, JSON.stringify({
-    schemaVersion: '1.0.0',
+  writeLinePerEntryJson(FEEDS_PATH, {
+    schemaVersion: '2.0.0',
     fetchedAt,
     fetchedDate,
     fdicIndexTimestamp: fdicRes.indexTimestamp,
+    ncuaQuarter: ncuaRes.quarter,
     sources: SOURCES,
     banks: feedBanks
-  }) + '\n');
+  });
 
-  console.log(`Active FDIC banks: ${fdicRes.rows.length} | Included (with website): ${rosterBanks.length} (${uniqueDomains} unique domains, ${skippedNoDomain} without website)`);
-  console.log(`Open-feed matches: 2FA Directory=${twofaCount}, Passkeys=${passkeyCount}, VDP/Bounty=${vdpCount}, HSTS Preload=${hstsPreloadDomainCount} domain + ${hstsPreloadTldCount} .bank TLD`);
+  console.log(`FDIC Banks: ${fdicIncluded}/${fdicRes.rows.length} | NCUA Credit Unions: ${ncuaIncluded}/${ncuaRes.rows.length} (Q ${ncuaRes.quarter})`);
+  console.log(`Total institutions: ${rosterBanks.length} (${uniqueDomains} unique domains)`);
+  console.log(`Open-feed matches: 2FA Directory=${twofaCount}, Passkeys=${passkeyCount}, VDP/Bounty=${vdpCount}, HSTS Preload=${hstsPreloadDomainCount} domain + ${hstsPreloadTldCount} TLD`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

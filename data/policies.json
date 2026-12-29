@@ -1,11 +1,19 @@
 {
   "schemaVersion": "2.0.0",
   "audited": "2026-12-29",
-  "policyNote": "Every non-null claim must carry an exact sourceUrl, a verbatim quote (or redacted Tier 3 customer report reference), a tier ('tier2_policy' or 'tier3_customer'), and a verifiedDate (YYYY-MM-DD). Domain-level claims in byDomain apply consistently to every FDIC charter sharing that consumer domain; banks (by CERT) can override per charter. Unknown behind-the-login controls stay null and are never guessed.",
+  "policyNote": "Every non-null claim must carry an exact sourceUrl, a verbatim quote (or redacted Tier 3 customer report reference), a tier ('tier2_policy' or 'tier3_customer'), and a verifiedDate (YYYY-MM-DD). Domain-level claims in byDomain apply consistently to every FDIC bank or NCUA credit union charter sharing that consumer domain; banks (by institution id) can override per charter. Unknown behind-the-login controls stay null and are never guessed.",
   "byDomain": {
     "chase.com": {
       "brand": "Chase",
       "claims": {
+        "passkeysSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Chase Security Center",
+          "sourceUrl": "https://www.chase.com/digital/resources/privacy-security/security/how-you-can-protect",
+          "quote": "Passkeys let you sign in using your fingerprint, face or device PIN instead of a password.",
+          "verifiedDate": "2026-12-29"
+        },
         "canDisableSmsFallback": {
           "value": false,
           "tier": "tier2_policy",
@@ -13,18 +21,171 @@
           "sourceUrl": "https://www.chase.com/digital/resources/privacy-security/security/how-you-can-protect",
           "quote": "Passkeys only work on the web.",
           "verifiedDate": "2026-12-29"
+        },
+        "oauthOpenBanking": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Chase Data Sharing",
+          "sourceUrl": "https://www.chase.com/digital/data-sharing",
+          "quote": "When you set up a new link, you should see a secure Chase window with https://secure.chase.com to log directly into Chase without sharing your username and password with anyone else!",
+          "verifiedDate": "2026-12-29"
+        },
+        "appRevocationPortal": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Chase Data Sharing",
+          "sourceUrl": "https://www.chase.com/digital/data-sharing",
+          "quote": "Review and remove access for specific apps or websites anytime you like by going to \"Linked apps\" in Security & Privacy Center at chase.com or in the Chase Mobile app.",
+          "verifiedDate": "2026-12-29"
         }
       }
     },
     "bankofamerica.com": {
       "brand": "Bank of America",
       "claims": {
+        "passkeysSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Bank of America Security Center",
+          "sourceUrl": "https://web.bankofamerica.com/en/security/tools-resources/passkey-faqs",
+          "quote": "Passkeys let you log in without having to remember passwords. Once you add a passkey to a device (phone, tablet or computer), your identity is quickly authenticated.",
+          "verifiedDate": "2026-12-29"
+        },
+        "hardwareKeySupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Bank of America Security Center",
+          "sourceUrl": "https://web.bankofamerica.com/en/security/tools-resources/usb-security-key",
+          "quote": "A USB security key plugs into your computer's USB port and adds an extra layer of security in Online Banking to increase limits for certain transfer types.",
+          "verifiedDate": "2026-12-29"
+        },
         "canDisableSmsFallback": {
           "value": false,
           "tier": "tier2_policy",
           "source": "2FA Directory (CC-BY-4.0)",
           "sourceUrl": "https://www.bankofamerica.com/security-center/online-banking/",
           "quote": "Mobile apps only use SMS 2FA",
+          "verifiedDate": "2026-12-29"
+        },
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Bank of America Security Center",
+          "sourceUrl": "https://web.bankofamerica.com/en/security/tools-resources/take-your-security-to-the-next-level",
+          "quote": "Set up your two-factor authentication Enable alerts and push notifications Check your meter level in the Security Center now and take action right away.",
+          "verifiedDate": "2026-12-29"
+        },
+        "oauthOpenBanking": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Bank of America Security Center",
+          "sourceUrl": "https://web.bankofamerica.com/en/security/tools-resources/third-party-app-service-data-sharing",
+          "quote": "Instead of sharing your login credentials, you'll log in directly to Bank of America and give your consent to share your data safely.",
+          "verifiedDate": "2026-12-29"
+        },
+        "appRevocationPortal": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Bank of America Security Center",
+          "sourceUrl": "https://web.bankofamerica.com/en/security/tools-resources/third-party-app-service-data-sharing",
+          "quote": "You can view a list of third-party services in Mobile or Online Banking who access your data, but use our more secure method, and you can revoke your permission for them to access your account information at any time.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "wellsfargo.com": {
+      "brand": "Wells Fargo",
+      "claims": {
+        "passkeysSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Wells Fargo Online Banking Help",
+          "sourceUrl": "https://www.wellsfargo.com/help/online-banking/passkey-faqs/",
+          "quote": "A passkey is a way to sign on to your Wells Fargo account without a password.",
+          "verifiedDate": "2026-12-29"
+        },
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Wells Fargo Online Banking Help",
+          "sourceUrl": "https://www.wellsfargo.com/help/online-banking/alerts-faqs/",
+          "quote": "Sign on to Wells Fargo Online and go to Manage Alerts. Choose an account for which you want to add or edit alerts.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "capitalone.com": {
+      "brand": "Capital One",
+      "claims": {
+        "passkeysSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Capital One Help Center",
+          "sourceUrl": "https://www.capitalone.com/help-center/credit-cards/passkey-support/",
+          "quote": "A passkey uses both a public and private key to sign in which helps protect your account: The public key is stored with Capital One.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "usbank.com": {
+      "brand": "U.S. Bank",
+      "claims": {
+        "passkeysSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "U.S. Bank Security",
+          "sourceUrl": "https://www.usbank.com/online-mobile-banking/passkey.html",
+          "quote": "A passkey is a digital, encrypted key that replaces your traditional username and password.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "pnc.com": {
+      "brand": "PNC Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "PNC Security & Privacy",
+          "sourceUrl": "https://www.pnc.com/en/security-privacy.html",
+          "quote": "Set Up Security Alerts Customize your alerts to make it easy to monitor your accounts.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "fidelity.com": {
+      "brand": "Fidelity",
+      "claims": {
+        "passkeysSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Fidelity Security Center",
+          "sourceUrl": "https://www.fidelity.com/security/extra-security-login",
+          "quote": "Passkeys provide a fast, secure, and passwordless way to log into your Fidelity account.",
+          "verifiedDate": "2026-12-29"
+        },
+        "hardwareKeySupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Fidelity Security Center",
+          "sourceUrl": "https://www.fidelity.com/security/extra-security-login",
+          "quote": "Passkeys can be created and stored directly on your device, such as a laptop or mobile phone, or other supported devices, like hardware keys.",
+          "verifiedDate": "2026-12-29"
+        },
+        "transferLockdown": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Fidelity Security Overview",
+          "sourceUrl": "https://www.fidelity.com/security/overview",
+          "quote": "Money transfer lock: Lock your accounts instantly: Block electronic money movement out of your accounts, protecting your balances from unauthorized transfers.",
+          "verifiedDate": "2026-12-29"
+        },
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Fidelity Security Overview",
+          "sourceUrl": "https://www.fidelity.com/security/overview",
+          "quote": "Get instant security alerts on your mobile number when certain transactions or profile updates are made to your account.",
           "verifiedDate": "2026-12-29"
         }
       }

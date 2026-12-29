@@ -22,6 +22,7 @@ const {
   parseSecurityTxt,
   isValidChangePasswordRedirect
 } = require('../lib/parsers');
+const { writeLinePerEntryJson } = require('./json-format');
 
 const ROOT = path.join(__dirname, '..');
 const ROSTER_PATH = path.join(ROOT, 'data/roster.json');
@@ -184,7 +185,7 @@ async function probeTls(domain, timeoutMs = 5000) {
       return {
         protocol: base.protocol,
         cipher: base.cipher,
-        keyExchange,
+        tlsGroup: keyExchange,
         postQuantum,
         pqChecked,
         error: null,
@@ -199,7 +200,7 @@ async function probeTls(domain, timeoutMs = 5000) {
   return {
     protocol: null,
     cipher: null,
-    keyExchange: null,
+    tlsGroup: null,
     postQuantum: false,
     pqChecked: false,
     error: certErr || errors[errors.length - 1] || 'FAILED',
@@ -257,8 +258,22 @@ async function scanTarget(target, scannedDate, opts = {}) {
     if (scoreResp(httpsAlt) > scoreResp(httpsPrimaryTry)) primaryHttps = httpsAlt;
   }
 
-  const headers = parseSecurityHeaders(primaryHttps.headers);
-  const headersObserved = Boolean(primaryHttps.status && primaryHttps.status >= 200 && primaryHttps.status < 400);
+  let headers = parseSecurityHeaders(primaryHttps.headers);
+  let headersObserved = Boolean(primaryHttps.status && primaryHttps.status >= 200 && primaryHttps.status < 400);
+  // Polite passive fallback when homepage WAF returns 403/429: check /robots.txt (explicitly intended for bots)
+  // to observe site-wide HSTS and browser security headers without spoofing a browser or bypassing bot checks.
+  if (!headersObserved && tlsInfo.protocol && (primaryHttps.status === 403 || primaryHttps.status === 429)) {
+    const robotsHost = tlsInfo.host || firstHttpsHost;
+    const rob = await fetchQuiet(`https://${robotsHost}/robots.txt`, { timeout: 4500 });
+    if (rob.status && rob.status >= 200 && rob.status < 400) {
+      const robHeaders = parseSecurityHeaders(rob.headers);
+      if (robHeaders.hsts.present || robHeaders.hasNosniff || robHeaders.hasFrameProtection || robHeaders.hasCsp) {
+        primaryHttps = { ...primaryHttps, status: rob.status, url: rob.url, headers: rob.headers };
+        headers = robHeaders;
+        headersObserved = true;
+      }
+    }
+  }
 
   // 3. Strictly passive /.well-known/ checks (only when TLS connected cleanly)
   let secChosen = { present: false, valid: false, expired: false, malformedExpires: false, invalidContactScheme: false, contacts: [], expires: null, policy: null, url: null };
@@ -347,6 +362,7 @@ function needsRetry(res) {
 async function main() {
   const roster = JSON.parse(fs.readFileSync(ROSTER_PATH, 'utf8'));
   const resume = process.argv.includes('--resume');
+  const onlyMissing = process.argv.includes('--only-missing');
   const scannedAt = new Date().toISOString();
   const scannedDate = scannedAt.slice(0, 10);
 
@@ -359,11 +375,22 @@ async function main() {
   const allTargets = [...targetsByDomain.values()];
 
   let results = {};
+  if (onlyMissing && fs.existsSync(OUT_PATH)) {
+    try {
+      const existing = JSON.parse(fs.readFileSync(OUT_PATH, 'utf8')).domains || {};
+      // Keep only domains still in the active roster
+      for (const t of allTargets) {
+        if (existing[t.domain]) results[t.domain] = existing[t.domain];
+      }
+      console.log(`Reusing ${Object.keys(results).length} existing domain scans (--only-missing)...`);
+    } catch { results = {}; }
+  }
   if (resume && fs.existsSync(CHECKPOINT_PATH)) {
     try {
-      results = JSON.parse(fs.readFileSync(CHECKPOINT_PATH, 'utf8')).domains || {};
+      const cp = JSON.parse(fs.readFileSync(CHECKPOINT_PATH, 'utf8')).domains || {};
+      Object.assign(results, cp);
       console.log(`Resuming from checkpoint with ${Object.keys(results).length} completed domains...`);
-    } catch { results = {}; }
+    } catch { /* ignore */ }
   }
 
   const todo = allTargets.filter((t) => !results[t.domain]);
@@ -416,7 +443,7 @@ async function main() {
     methodologyNote: 'Strictly passive public checks only: public DNS records on the registrable email domain, passive TLS handshake on port 443, multi-hop public homepage HTTPS redirect and response headers, and RFC /.well-known/ files. Never probes login forms, credentials, or private portals.',
     domains: results
   };
-  fs.writeFileSync(OUT_PATH, JSON.stringify(out) + '\n');
+  writeLinePerEntryJson(OUT_PATH, out);
   try { fs.unlinkSync(CHECKPOINT_PATH); } catch { /* ignore */ }
   const mb = (fs.statSync(OUT_PATH).size / (1024 * 1024)).toFixed(2);
   console.log(`Wrote ${OUT_PATH} (${out.domainCount} domains, ${mb} MB) in ${Math.round((Date.now() - startMs) / 1000)}s`);

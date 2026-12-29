@@ -1,6 +1,6 @@
-// Client application for U.S. Bank Cybersecurity Readiness Index (~4,100+ active FDIC-insured U.S. banks).
+// Client application for U.S. Bank Cybersecurity Readiness Index (~7,900+ FDIC banks & NCUA credit unions).
 // Pure vanilla JS, zero third-party requests, uses vendored Useful AI Lab kit (LabUrlState + LabAiCopy).
-// Loads compact /data/index.json on startup and fetches individual /data/shards/<cert % 64>.json on demand.
+// Loads compact /data/index.json on startup and fetches individual /data/shards/<numId % 64>.json on demand.
 (function () {
   'use strict';
 
@@ -13,13 +13,14 @@
   var FIELDS = {
     tab: { type: 'enum', values: ['index', 'methodology', 'contribute'], default: 'index' },
     q: { type: 'string', max: 120 },
+    inst: { type: 'enum', values: ['all', 'bank', 'credit-union'], default: 'all' },
     state: { type: 'string', max: 4, default: 'all' },
     size: { type: 'enum', values: ['all', 'mega', 'large', 'midsize', 'community'], default: 'all' },
     type: { type: 'enum', values: ['all', 'retail', 'online'], default: 'all' },
     factor: { type: 'enum', values: ['all', 'phishing-resistant', 'app-or-token', 'sms-voice-email', 'none-documented'], default: 'all' },
     sort: { type: 'enum', values: ['score', 'public', 'assets', 'login', 'email', 'web', 'name'], default: 'score' },
     page: { type: 'int', default: 1, min: 1 },
-    bank: { type: 'int', min: 1 }
+    bank: { type: 'string', max: 32 }
   };
 
   var TIER_LABELS = {
@@ -81,15 +82,43 @@
     return '$' + millions.toLocaleString('en-US') + 'M';
   }
 
-  function shardKey(cert) {
+  function regLabel(b) {
+    if (b.cert != null) return 'FDIC CERT ' + b.cert;
+    if (b.ncuaCharter != null) return 'NCUA Charter ' + b.ncuaCharter;
+    return b.id;
+  }
+
+  function regShort(b) {
+    if (b.cert != null) return 'FDIC ' + b.cert;
+    if (b.ncuaCharter != null) return 'NCUA ' + b.ncuaCharter;
+    return b.id;
+  }
+
+  function bankParamFor(b) {
+    // Keep clean numeric ?bank=628 for FDIC banks and ?bank=ncua-5536 for NCUA credit unions
+    return b.cert != null ? String(b.cert) : b.id;
+  }
+
+  function findInstitutionByParam(param) {
+    if (!DATA || !param) return null;
+    var p = String(param).trim();
+    if (/^\d+$/.test(p)) {
+      var num = parseInt(p, 10);
+      return DATA.banks.find(function (x) { return x.cert === num; }) || null;
+    }
+    return DATA.banks.find(function (x) { return x.id === p; }) || null;
+  }
+
+  function shardKeyFor(inst) {
     var count = (DATA && DATA.shardCount) || 64;
-    var n = cert % count;
+    var num = inst.cert != null ? inst.cert : (inst.ncuaCharter != null ? inst.ncuaCharter : 0);
+    var n = Math.abs(num) % count;
     return (n < 10 ? '0' : '') + String(n);
   }
 
-  function loadBankDetail(cert) {
-    var sk = shardKey(cert);
-    if (SHARD_CACHE[sk]) return Promise.resolve(SHARD_CACHE[sk][String(cert)] || null);
+  function loadInstitutionDetail(inst) {
+    var sk = shardKeyFor(inst);
+    if (SHARD_CACHE[sk]) return Promise.resolve(SHARD_CACHE[sk][inst.id] || null);
     return fetch('/data/shards/' + sk + '.json')
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -97,7 +126,7 @@
       })
       .then(function (obj) {
         SHARD_CACHE[sk] = obj;
-        return obj[String(cert)] || null;
+        return obj[inst.id] || null;
       });
   }
 
@@ -106,12 +135,18 @@
     var q = (view.q || '').trim().toLowerCase();
     var st = (view.state || 'all').toUpperCase();
     var list = DATA.banks.filter(function (b) {
+      if (view.inst !== 'all' && b.institutionType !== view.inst) return false;
       if (st !== 'ALL' && b.state !== st) return false;
       if (view.size !== 'all' && b.sizeTier !== view.size) return false;
       if (view.type !== 'all' && b.type !== view.type) return false;
       if (view.factor !== 'all' && b.bestFactor !== view.factor) return false;
       if (q) {
-        var hay = [b.brand, b.legalName, b.domain, String(b.cert), b.fedRssd, b.city || '', b.state || ''].join(' ').toLowerCase();
+        var hay = [
+          b.brand, b.legalName, b.domain, b.id,
+          b.cert != null ? String(b.cert) : '',
+          b.ncuaCharter != null ? String(b.ncuaCharter) : '',
+          b.fedRssd || '', b.city || '', b.state || ''
+        ].join(' ').toLowerCase();
         if (hay.indexOf(q) < 0) return false;
       }
       return true;
@@ -149,11 +184,11 @@
     bar.innerHTML = '';
     var pct = function (n) { return s.bankCount ? Math.round((n / s.bankCount) * 100) + '%' : '0%'; };
     var cards = [
-      { num: s.bankCount.toLocaleString('en-US'), lbl: 'Active FDIC U.S. banks scanned (' + s.uniqueDomains.toLocaleString('en-US') + ' domains)' },
+      { num: s.bankCount.toLocaleString('en-US'), lbl: s.fdicBankCount.toLocaleString('en-US') + ' FDIC banks + ' + s.ncuaCreditUnionCount.toLocaleString('en-US') + ' NCUA credit unions' },
       { num: s.dmarcRejectCount.toLocaleString('en-US') + ' (' + pct(s.dmarcRejectCount) + ')', lbl: 'Enforce DMARC p=reject' },
       { num: s.postQuantumTlsCount.toLocaleString('en-US') + ' (' + pct(s.postQuantumTlsCount) + ')', lbl: 'TLS 1.3 + Post-Quantum (ML-KEM)' },
       { num: s.validSecurityTxtCount.toLocaleString('en-US') + ' (' + pct(s.validSecurityTxtCount) + ')', lbl: 'Valid RFC 9116 security.txt' },
-      { num: String(s.phishingResistantCount), lbl: 'Document passkeys / security keys in open feeds' },
+      { num: String(s.phishingResistantCount), lbl: 'Document passkeys / security keys' },
       { num: s.avgPublicHygiene + '%', lbl: 'National avg passive public hygiene (Tier 1)' }
     ];
     cards.forEach(function (c) {
@@ -169,24 +204,25 @@
     var pageUrl = UrlState.url(FIELDS, view);
     var sample = list.slice(0, 60);
     return AiCopy.build({
-      intro: 'U.S. Bank Cybersecurity Readiness Index (Useful AI Lab) — observable customer-facing account-takeover protections across ' + DATA.stats.bankCount.toLocaleString('en-US') + ' active FDIC-insured U.S. banks.',
+      intro: 'U.S. Bank Cybersecurity Readiness Index (Useful AI Lab) — observable customer-facing account-takeover protections across ' + DATA.stats.bankCount.toLocaleString('en-US') + ' U.S. FDIC banks and NCUA credit unions.',
       url: pageUrl,
       blocks: [
         {
-          heading: 'Current filtered view (' + list.length.toLocaleString('en-US') + ' matching banks, sorted by ' + view.sort + ')',
+          heading: 'Current filtered view (' + list.length.toLocaleString('en-US') + ' matching institutions, sorted by ' + view.sort + ')',
           lines: [
             'Passive scan: ' + DATA.scannedDate + ' | Open feeds: ' + DATA.feedsFetchedDate + ' | Rubric v' + DATA.rubricVersion,
-            'National stats: ' + DATA.stats.dmarcRejectCount.toLocaleString('en-US') + '/' + DATA.stats.bankCount.toLocaleString('en-US') + ' DMARC p=reject; ' +
-            DATA.stats.postQuantumTlsCount.toLocaleString('en-US') + '/' + DATA.stats.bankCount.toLocaleString('en-US') + ' TLS 1.3 Post-Quantum ML-KEM; ' +
-            DATA.stats.validSecurityTxtCount.toLocaleString('en-US') + '/' + DATA.stats.bankCount.toLocaleString('en-US') + ' valid security.txt.'
+            'National stats (' + DATA.stats.fdicBankCount.toLocaleString('en-US') + ' FDIC banks + ' + DATA.stats.ncuaCreditUnionCount.toLocaleString('en-US') + ' NCUA credit unions): ' +
+            DATA.stats.dmarcRejectCount.toLocaleString('en-US') + ' DMARC p=reject; ' +
+            DATA.stats.postQuantumTlsCount.toLocaleString('en-US') + ' TLS 1.3 Post-Quantum ML-KEM; ' +
+            DATA.stats.validSecurityTxtCount.toLocaleString('en-US') + ' valid security.txt.'
           ],
           table: {
-            head: ['Bank', 'State', 'FDIC CERT', 'Assets', 'Score /100', 'Public Hygiene', 'Best Login Factor', 'Strictest Enforceable Policy', 'Coverage'],
+            head: ['Institution', 'Registry ID', 'State', 'Assets', 'Score /100', 'Public Hygiene', 'Best Login Factor', 'Strictest Enforceable Policy', 'Coverage'],
             rows: sample.map(function (b) {
               return [
                 b.brand,
+                regShort(b),
                 b.state || '—',
-                b.cert,
                 formatAssets(b),
                 b.score + '/100',
                 b.publicHygieneScore + '%',
@@ -196,21 +232,21 @@
               ];
             }),
             total: list.length,
-            noun: 'banks'
+            noun: 'institutions'
           }
         }
       ],
       sources: [
-        'FDIC BankFind Suite (Public Domain), ' + DATA.feedsFetchedDate,
+        'FDIC BankFind Suite & NCUA Call Report Data (Public Domain), ' + DATA.feedsFetchedDate,
         '2FA Directory & Passkeys Directory (CC-BY-4.0), ' + DATA.feedsFetchedDate,
         'disclose.io (CC0-1.0), bounty-targets-data (MIT), & Chromium HSTS Preload List (BSD-3-Clause), ' + DATA.feedsFetchedDate,
         'Strictly passive public DNS/TLS/HTTPS/.well-known scans, ' + DATA.scannedDate
       ],
       caveats: [
-        'Measures observable customer-facing protections and public technical hygiene, not internal bank security operations or financial safety.',
+        'Measures observable customer-facing protections and public technical hygiene, not internal security operations or financial safety.',
         'Unknown behind-the-login policies (disabling SMS fallback, transfer lockdowns, KBA recovery) are left unverified (0 pts) rather than guessed; check Coverage %.'
       ],
-      question: 'Which banks in this list have the strongest verified account-takeover protections, and what are the most important unverified gaps to check before choosing one?'
+      question: 'Which institutions in this list have the strongest verified account-takeover protections, and what are the most important unverified gaps to check before choosing one?'
     });
   }
 
@@ -220,7 +256,7 @@
       {
         heading: b.brand + ' (' + b.legalName + ')',
         lines: [
-          'FDIC CERT: ' + b.cert + ' | Federal Reserve RSSD ID: ' + b.fedRssd + ' | Domain: ' + b.domain + ' | Assets: ' + formatAssets(b),
+          regLabel(b) + (b.fedRssd ? ' | Federal Reserve RSSD ID: ' + b.fedRssd : '') + ' | Domain: ' + b.domain + ' | Assets: ' + formatAssets(b),
           'Overall Verified Score: ' + b.score + '/100 (Uncapped: ' + b.uncappedScore + '/100) | Passive Public Hygiene: ' + b.publicHygieneScore + '% | Data Coverage: ' + b.coveragePct + '%',
           'Best Login Factor: ' + b.bestFactorLabel,
           'Strictest Enforceable Policy: ' + b.strictestEnforceablePolicy,
@@ -251,9 +287,9 @@
       url: pageUrl,
       blocks: blocks,
       sources: [
-        'FDIC BankFind Suite (' + DATA.feedsFetchedDate + ')',
+        (b.registry === 'NCUA' ? 'NCUA Call Report Data' : 'FDIC BankFind Suite') + ' (' + DATA.feedsFetchedDate + ')',
         'Strictly passive DNS/TLS/HTTPS/.well-known scan (' + b.scannedDate + ')',
-        '2FA Directory / Passkeys Directory / disclose.io / cited public policies'
+        '2FA Directory / Passkeys Directory / disclose.io / Chromium HSTS Preload / cited public policies'
       ],
       caveats: [
         'Observable customer-facing account-takeover protections only, not internal security operations or financial solvency.',
@@ -268,10 +304,15 @@
     box.hidden = false;
     box.innerHTML = '';
 
+    var idText = b.brand + ' (' + regLabel(b) + ')';
+    var qBank = encodeURIComponent(idText);
+    var correctionUrl = 'https://github.com/dcreey/bank-security-index/issues/new?template=bank-correction.yml&title=' + encodeURIComponent('[Correction] ' + b.brand) + '&bank=' + qBank;
+    var customerUrl = 'https://github.com/dcreey/bank-security-index/issues/new?template=customer-report.yml&title=' + encodeURIComponent('[Customer Report] ' + b.brand) + '&bank=' + qBank;
+
     var head = el('div', { className: 'detail-head' }, [
       el('div', null, [
         el('h2', { text: b.brand }),
-        el('div', { className: 'note', text: b.legalName + ' · FDIC CERT ' + b.cert + ' · Fed RSSD ' + b.fedRssd + (b.city ? ' · ' + b.city + ', ' + b.state : '') + (b.regulator ? ' · Regulator: ' + b.regulator : '') + ' · Assets: ' + formatAssets(b) }),
+        el('div', { className: 'note', text: b.legalName + ' · ' + regLabel(b) + (b.fedRssd ? ' · Fed RSSD ' + b.fedRssd : '') + (b.city ? ' · ' + b.city + ', ' + b.state : '') + (b.regulator ? ' · Regulator: ' + b.regulator : '') + ' · Assets: ' + formatAssets(b) }),
         el('div', { className: 'note' }, [
           'Consumer domain: ',
           el('code', { text: b.domain }),
@@ -283,7 +324,7 @@
         className: 'ghost small',
         text: 'Close details ×',
         onClick: function () {
-          view.bank = null;
+          view.bank = '';
           UrlState.sync(FIELDS, view, { push: true });
           renderAll();
         }
@@ -327,6 +368,27 @@
       b.gapSummary
     ]));
 
+    // Targeted "Help verify" callout listing exact unverified behind-the-login / policy checks
+    var unverifiedChecks = [];
+    DATA.areas.forEach(function (areaMeta) {
+      b.areas[areaMeta.id].checks.forEach(function (c) {
+        if (c.status === 'unverified' && c.id.indexOf('web.') !== 0) unverifiedChecks.push(c);
+      });
+    });
+    if (unverifiedChecks.length > 0) {
+      var vBox = el('div', { className: 'verify-box' }, [
+        el('strong', { text: 'Bank with ' + b.brand + '? Help verify ' + unverifiedChecks.length + ' unverified control' + (unverifiedChecks.length === 1 ? '' : 's') + ':' }),
+        el('ul', null, unverifiedChecks.slice(0, 5).map(function (c) {
+          return el('li', { text: c.label + ' (' + c.maxPoints + ' pts)' });
+        })),
+        el('div', { className: 'detail-actions' }, [
+          el('a', { className: 'btn small', href: customerUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Submit redacted customer report (Tier 3) ↗' }),
+          el('a', { className: 'btn ghost small', href: correctionUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Submit official public policy link (Tier 2) ↗' })
+        ])
+      ]);
+      box.appendChild(vBox);
+    }
+
     DATA.areas.forEach(function (areaMeta) {
       var area = b.areas[areaMeta.id];
       var pct = area.maxPoints > 0 ? Math.round((area.score / area.maxPoints) * 100) : 0;
@@ -368,22 +430,9 @@
       box.appendChild(det);
     });
 
-    var qBank = encodeURIComponent(b.brand + ' (FDIC CERT ' + b.cert + ')');
     box.appendChild(el('div', { className: 'detail-actions' }, [
-      el('a', {
-        className: 'btn ghost',
-        href: 'https://github.com/dcreey/bank-security-index/issues/new?template=bank-correction.yml&title=' + encodeURIComponent('[Correction] ' + b.brand) + '&bank=' + qBank,
-        target: '_blank',
-        rel: 'noopener noreferrer',
-        text: 'Submit bank correction (Tier 2) ↗'
-      }),
-      el('a', {
-        className: 'btn ghost',
-        href: 'https://github.com/dcreey/bank-security-index/issues/new?template=customer-report.yml&title=' + encodeURIComponent('[Customer Report] ' + b.brand) + '&bank=' + qBank,
-        target: '_blank',
-        rel: 'noopener noreferrer',
-        text: 'Report behind-the-login control (Tier 3) ↗'
-      })
+      el('a', { className: 'btn ghost', href: correctionUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Submit institution correction (Tier 2) ↗' }),
+      el('a', { className: 'btn ghost', href: customerUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Report behind-the-login control (Tier 3) ↗' })
     ]));
 
     var aiWrap = el('div', { className: 'ai-section' }, [
@@ -407,7 +456,7 @@
       box.innerHTML = '';
       return;
     }
-    var summary = DATA.banks.find(function (x) { return x.cert === view.bank; });
+    var summary = findInstitutionByParam(view.bank);
     if (!summary) {
       box.hidden = true;
       box.innerHTML = '';
@@ -415,14 +464,14 @@
     }
     box.hidden = false;
     box.innerHTML = '';
-    box.appendChild(el('p', { className: 'muted', text: 'Loading detailed evidence for ' + summary.brand + ' (FDIC CERT ' + summary.cert + ')…' }));
+    box.appendChild(el('p', { className: 'muted', text: 'Loading detailed evidence for ' + summary.brand + ' (' + regLabel(summary) + ')…' }));
 
-    loadBankDetail(summary.cert)
+    loadInstitutionDetail(summary)
       .then(function (full) {
         if (token !== ACTIVE_DETAIL_TOKEN) return;
         if (!full) {
           box.innerHTML = '';
-          box.appendChild(el('p', { className: 'muted', text: 'Detailed evidence not found for FDIC CERT ' + summary.cert + '.' }));
+          box.appendChild(el('p', { className: 'muted', text: 'Detailed evidence not found for ' + regLabel(summary) + '.' }));
           return;
         }
         paintBankDetail(full);
@@ -430,7 +479,7 @@
       .catch(function (err) {
         if (token !== ACTIVE_DETAIL_TOKEN) return;
         box.innerHTML = '';
-        box.appendChild(el('p', { className: 'muted', text: 'Failed to load bank evidence: ' + err.message }));
+        box.appendChild(el('p', { className: 'muted', text: 'Failed to load evidence: ' + err.message }));
       });
   }
 
@@ -460,10 +509,10 @@
 
     var meta = document.getElementById('resultMeta');
     if (total === 0) {
-      meta.textContent = '0 of ' + DATA.banks.length.toLocaleString('en-US') + ' U.S. banks match the current filters.';
+      meta.textContent = '0 of ' + DATA.banks.length.toLocaleString('en-US') + ' U.S. institutions match the current filters.';
     } else {
       meta.textContent = 'Showing ' + (startIdx + 1).toLocaleString('en-US') + '–' + (startIdx + pageItems.length).toLocaleString('en-US') +
-        ' of ' + total.toLocaleString('en-US') + ' matching U.S. banks (' + DATA.banks.length.toLocaleString('en-US') + ' total) · Click any bank for full evidence.';
+        ' of ' + total.toLocaleString('en-US') + ' matching institutions (' + DATA.banks.length.toLocaleString('en-US') + ' total) · Click any row for full evidence.';
     }
 
     renderPager(document.getElementById('pagerTop'), view.page, totalPages);
@@ -473,24 +522,26 @@
     body.innerHTML = '';
 
     if (!pageItems.length) {
-      body.appendChild(el('tr', null, el('td', { colspan: '7', className: 'muted', text: 'No banks match the current filters.' })));
+      body.appendChild(el('tr', null, el('td', { colspan: '7', className: 'muted', text: 'No institutions match the current filters.' })));
       return;
     }
 
+    var activeInst = findInstitutionByParam(view.bank);
     pageItems.forEach(function (b) {
       var openBank = function () {
         view.tab = 'index';
-        view.bank = b.cert;
+        view.bank = bankParamFor(b);
         UrlState.sync(FIELDS, view, { push: true });
         renderAll();
         var det = document.getElementById('bankDetail');
         if (det && det.scrollIntoView) det.scrollIntoView({ behavior: 'smooth', block: 'start' });
       };
 
-      var tr = el('tr', { className: view.bank === b.cert ? 'selected' : '' }, [
+      var isSel = activeInst && activeInst.id === b.id;
+      var tr = el('tr', { className: isSel ? 'selected' : '' }, [
         el('td', null, [
           el('button', { type: 'button', className: 'bank-name-btn', text: b.brand, onClick: openBank }),
-          el('span', { className: 'subline', text: 'CERT ' + b.cert + (b.state ? ' · ' + b.state : '') + ' · ' + b.domain + ' · ' + formatAssets(b) })
+          el('span', { className: 'subline', text: regShort(b) + (b.state ? ' · ' + b.state : '') + ' · ' + b.domain + ' · ' + formatAssets(b) })
         ]),
         el('td', { className: 'n' }, [
           el('span', { className: 'score-pill ' + scoreClass(b.score), text: String(b.score) }),
@@ -508,8 +559,8 @@
         el('td', null, [
           el('button', {
             type: 'button',
-            className: view.bank === b.cert ? 'small' : 'ghost small',
-            text: view.bank === b.cert ? 'Viewing' : 'Inspect',
+            className: isSel ? 'small' : 'ghost small',
+            text: isSel ? 'Viewing' : 'Inspect',
             onClick: openBank
           })
         ])
@@ -551,6 +602,7 @@
 
   function syncControlsFromView() {
     document.getElementById('qInput').value = view.q || '';
+    document.getElementById('instSelect').value = view.inst;
     document.getElementById('stateSelect').value = view.state || 'all';
     document.getElementById('sizeSelect').value = view.size;
     document.getElementById('typeSelect').value = view.type;
@@ -581,7 +633,7 @@
       a.addEventListener('click', function (ev) {
         ev.preventDefault();
         view.tab = a.getAttribute('data-tab');
-        if (view.tab !== 'index') view.bank = null;
+        if (view.tab !== 'index') view.bank = '';
         UrlState.sync(FIELDS, view, { push: true });
         renderAll();
       });
@@ -595,7 +647,7 @@
       if (indexAiBox) indexAiBox.update();
     });
 
-    ['stateSelect', 'sizeSelect', 'typeSelect', 'factorSelect', 'sortSelect'].forEach(function (id) {
+    ['instSelect', 'stateSelect', 'sizeSelect', 'typeSelect', 'factorSelect', 'sortSelect'].forEach(function (id) {
       var key = id.replace('Select', '');
       document.getElementById(id).addEventListener('change', function (ev) {
         view[key] = ev.target.value;
@@ -607,7 +659,7 @@
     });
 
     document.getElementById('resetBtn').addEventListener('click', function () {
-      view = { tab: 'index', q: '', state: 'all', size: 'all', type: 'all', factor: 'all', sort: 'score', page: 1, bank: null };
+      view = { tab: 'index', q: '', inst: 'all', state: 'all', size: 'all', type: 'all', factor: 'all', sort: 'score', page: 1, bank: '' };
       UrlState.sync(FIELDS, view, { push: true });
       renderAll();
     });
@@ -635,12 +687,13 @@
         indexAiBox = AiCopy.box({
           site: 'U.S. Bank Cybersecurity Readiness Index',
           url: UrlState.url(FIELDS, view),
-          question: 'Compare these U.S. banks on account-takeover protection and highlight the weakest-link gaps.',
+          question: 'Compare these U.S. banks and credit unions on account-takeover protection and highlight the weakest-link gaps.',
           get: function () { return buildIndexCopyText(); }
         });
         aiHost.appendChild(indexAiBox);
         document.getElementById('footerDates').textContent =
-          'Rubric v' + DATA.rubricVersion + ' · ' + DATA.stats.bankCount.toLocaleString('en-US') + ' FDIC banks · Passive scans: ' + DATA.scannedDate +
+          'Rubric v' + DATA.rubricVersion + ' · ' + DATA.stats.fdicBankCount.toLocaleString('en-US') + ' FDIC banks + ' +
+          DATA.stats.ncuaCreditUnionCount.toLocaleString('en-US') + ' NCUA credit unions · Passive scans: ' + DATA.scannedDate +
           ' · Open feeds: ' + DATA.feedsFetchedDate + ' · Policies audited: ' + DATA.policiesAuditedDate;
         renderAll();
       })

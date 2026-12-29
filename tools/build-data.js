@@ -1,21 +1,30 @@
 #!/usr/bin/env node
-// Deterministic build pipeline for all active FDIC-insured U.S. banks (~4,100+ institutions).
+// Deterministic build pipeline for ALL active FDIC-insured U.S. banks AND NCUA-insured U.S. credit unions (~7,900+).
 // Merges data/roster.json, data/feeds.json, data/passive-scans.json, and data/policies.json,
 // validates strict Tier 2/3 policy citations, runs lib/scoring.js, and writes:
 //   - data/index.json: compact summary table + national stats + rubric metadata (fast initial load)
-//   - data/shards/00.json .. data/shards/63.json: 64 deterministic detail shards (cert % 64) with full
-//     6-area evidence checks, raw DNS/TLS observations, verbatim quotes, and gap summaries.
+//   - 64 deterministic detail shards (00.json .. 63.json, keyed by numeric FDIC CERT or NCUA charter % 64)
+//     holding full 6-area evidence checks, raw DNS/TLS observations, verbatim quotes, and gap summaries.
 // Never uses AI to score or fill in missing policies. Zero npm dependencies (Node 22+).
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { RUBRIC_VERSION, AREAS, scoreBank } = require('../lib/scoring');
+const { writeLinePerEntryJson } = require('./json-format');
 
 const ROOT = path.join(__dirname, '..');
 const SHARD_COUNT = 64;
 
-function shardId(cert) {
-  return String(cert % SHARD_COUNT).padStart(2, '0');
+function numericIdOf(item) {
+  if (typeof item === 'number') return item;
+  if (item && item.cert != null) return Number(item.cert);
+  if (item && item.ncuaCharter != null) return Number(item.ncuaCharter);
+  const m = /(\d+)$/.exec(String(item && item.id ? item.id : item));
+  return m ? Number(m[1]) : 0;
+}
+
+function shardId(item) {
+  return String(Math.abs(numericIdOf(item)) % SHARD_COUNT).padStart(2, '0');
 }
 
 function sizeTierOf(assetsBillions) {
@@ -41,25 +50,29 @@ function validatePolicies(policies) {
     }
   };
   checkGroup('Domain', policies.byDomain);
-  checkGroup('CERT', policies.banks);
+  checkGroup('Institution', policies.banks);
   return errors;
 }
 
-function mergePolicy(policies, bank) {
-  const domEntry = (policies.byDomain && policies.byDomain[bank.domain]) || null;
-  const certEntry = (policies.banks && policies.banks[String(bank.cert)]) || null;
-  if (!domEntry && !certEntry) return {};
+function mergePolicy(policies, inst) {
+  const domEntry = (policies.byDomain && policies.byDomain[inst.domain]) || null;
+  const idEntry = (policies.banks && (policies.banks[inst.id] || (inst.cert != null && policies.banks[String(inst.cert)]))) || null;
+  if (!domEntry && !idEntry) return {};
   return {
     claims: {
       ...(domEntry && domEntry.claims ? domEntry.claims : {}),
-      ...(certEntry && certEntry.claims ? certEntry.claims : {})
+      ...(idEntry && idEntry.claims ? idEntry.claims : {})
     }
   };
 }
 
 function toSummary(full) {
   return {
+    id: full.id,
+    institutionType: full.institutionType,
+    registry: full.registry,
     cert: full.cert,
+    ncuaCharter: full.ncuaCharter,
     fedRssd: full.fedRssd,
     brand: full.brand,
     legalName: full.legalName,
@@ -109,26 +122,27 @@ function buildAll() {
   const scanByDomain = scans.domains || {};
   const scanByCert = scans.banks || {};
 
-  const fullBanks = roster.banks.map((bank) => {
-    const key = String(bank.cert);
-    const scan = scanByDomain[bank.domain] || scanByCert[key] || {};
+  const fullBanks = roster.banks.map((inst) => {
+    const key = inst.id || String(inst.cert);
+    const scan = scanByDomain[inst.domain] || scanByCert[key] || {};
+    const feedEntry = (feeds.banks && (feeds.banks[key] || (inst.cert != null && feeds.banks[String(inst.cert)]))) || {};
     const full = scoreBank({
-      bank,
-      feeds: (feeds.banks && feeds.banks[key]) || {},
+      bank: inst,
+      feeds: feedEntry,
       scan,
-      policy: mergePolicy(policies, bank)
+      policy: mergePolicy(policies, inst)
     });
     full.sizeTier = sizeTierOf(full.assetsBillions);
     return full;
   });
 
-  // Deterministic ordering: highest overall score, then highest public hygiene, then largest assets, then brand, then CERT
+  // Deterministic ordering: highest overall score, then highest public hygiene, then largest assets, then brand, then id
   fullBanks.sort((a, b) =>
     (b.score - a.score) ||
     (b.publicHygieneScore - a.publicHygieneScore) ||
     ((b.assetsBillions || 0) - (a.assetsBillions || 0)) ||
     a.brand.localeCompare(b.brand) ||
-    (a.cert - b.cert)
+    a.id.localeCompare(b.id)
   );
 
   const summaries = fullBanks.map(toSummary);
@@ -139,10 +153,14 @@ function buildAll() {
   }
 
   const count = summaries.length;
+  const fdicCount = summaries.filter((b) => b.institutionType === 'bank').length;
+  const ncuaCount = summaries.filter((b) => b.institutionType === 'credit-union').length;
   const stats = {
     bankCount: count,
-    totalActiveFdic: roster.totalActiveFdic || count,
-    skippedNoDomain: roster.skippedNoDomain || 0,
+    fdicBankCount: fdicCount,
+    ncuaCreditUnionCount: ncuaCount,
+    totalActiveFdic: roster.totalActiveFdic || fdicCount,
+    totalActiveNcua: roster.totalActiveNcua || ncuaCount,
     uniqueDomains: roster.uniqueDomains || new Set(summaries.map((b) => b.domain)).size,
     retailCount: summaries.filter((b) => b.type === 'retail').length,
     onlineCount: summaries.filter((b) => b.type === 'online').length,
@@ -166,11 +184,11 @@ function buildAll() {
   const shards = {};
   for (let i = 0; i < SHARD_COUNT; i++) shards[String(i).padStart(2, '0')] = {};
   for (const full of fullBanks) {
-    shards[shardId(full.cert)][String(full.cert)] = full;
+    shards[shardId(full)][full.id] = full;
   }
 
   const index = {
-    schemaVersion: '2.0.0',
+    schemaVersion: '3.0.0',
     rubricVersion: RUBRIC_VERSION,
     shardCount: SHARD_COUNT,
     builtDate: scans.scannedDate || feeds.fetchedDate || new Date().toISOString().slice(0, 10),
@@ -178,6 +196,7 @@ function buildAll() {
     feedsFetchedDate: feeds.fetchedDate,
     policiesAuditedDate: policies.audited,
     fdicIndexTimestamp: feeds.fdicIndexTimestamp || null,
+    ncuaQuarter: feeds.ncuaQuarter || null,
     sources: feeds.sources,
     areas: AREAS,
     states: Object.keys(stateCounts).sort().map((code) => ({ code, count: stateCounts[code] })),
@@ -201,7 +220,7 @@ if (require.main === module) {
   fs.rmSync(shardsDir, { recursive: true, force: true });
   fs.mkdirSync(shardsDir, { recursive: true });
 
-  if (!shardsOnly) fs.writeFileSync(outPath, JSON.stringify(index) + '\n');
+  if (!shardsOnly) writeLinePerEntryJson(outPath, index);
   for (const [id, obj] of Object.entries(shards)) {
     fs.writeFileSync(path.join(shardsDir, `${id}.json`), JSON.stringify(obj) + '\n');
   }
@@ -210,12 +229,12 @@ if (require.main === module) {
   if (!shardsOnly) {
     const idxMb = (fs.statSync(outPath).size / (1024 * 1024)).toFixed(2);
     console.log(`Built ${outPath} (${idxMb} MB) + ${SHARD_COUNT} detail shards in ${path.relative(ROOT, shardsDir)}/`);
-    console.log(`  Banks: ${s.bankCount} (${s.megaCount} mega, ${s.largeCount} large, ${s.midsizeCount} midsize, ${s.communityCount} community)`);
+    console.log(`  Institutions: ${s.bankCount} (${s.fdicBankCount} FDIC banks + ${s.ncuaCreditUnionCount} NCUA credit unions)`);
     console.log(`  Avg Score: ${s.avgScore}/100 | Avg Public Hygiene: ${s.avgPublicHygiene}% | Avg Coverage: ${s.avgCoveragePct}%`);
     console.log(`  DMARC p=reject: ${s.dmarcRejectCount}/${s.bankCount} | TLS 1.3: ${s.tls13Count}/${s.bankCount} | PQ ML-KEM: ${s.postQuantumTlsCount}/${s.bankCount} | Valid security.txt: ${s.validSecurityTxtCount}/${s.bankCount}`);
     console.log(`  Passkeys/Security Key: ${s.phishingResistantCount} | App/Token: ${s.appOrTokenCount} | SMS-only: ${s.smsOnlyCount}`);
   } else {
-    console.log(`Built ${SHARD_COUNT} detail shards in ${path.relative(ROOT, shardsDir)}/ (${s.bankCount} banks)`);
+    console.log(`Built ${SHARD_COUNT} detail shards in ${path.relative(ROOT, shardsDir)}/ (${s.bankCount} institutions)`);
   }
 }
 

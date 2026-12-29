@@ -318,25 +318,27 @@ test('validatePolicies rejects uncited non-null claims', () => {
   assert.ok(errs.length >= 2);
 });
 
-test('Committed data/index.json and 64 detail shards are reproducible, valid, and cover all active FDIC banks', () => {
+test('Committed data/index.json and 64 detail shards are reproducible, valid, and cover all active FDIC banks & NCUA credit unions', () => {
   const committed = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/index.json'), 'utf8'));
   const { index: rebuilt, shards } = buildAll();
   assert.deepEqual(committed, rebuilt);
-  assert.ok(committed.banks.length >= 3000, `expected nationwide coverage (>=3000 banks), got ${committed.banks.length}`);
+  assert.ok(committed.banks.length >= 7000, `expected nationwide FDIC + NCUA coverage (>=7000), got ${committed.banks.length}`);
+  assert.ok(committed.stats.fdicBankCount >= 3500);
+  assert.ok(committed.stats.ncuaCreditUnionCount >= 3000);
   assert.equal(committed.shardCount, SHARD_COUNT);
   for (const b of committed.banks) {
-    assert.ok(Number.isInteger(b.cert) && b.cert > 0, `valid FDIC cert for ${b.brand}`);
-    assert.ok(typeof b.fedRssd === 'string' && b.fedRssd.length > 0, `valid Fed RSSD for ${b.brand}`);
+    assert.ok(typeof b.id === 'string' && /^(?:fdic|ncua)-\d+$/.test(b.id), `valid id for ${b.brand}`);
+    assert.ok((b.cert != null && b.cert > 0) || (b.ncuaCharter != null && b.ncuaCharter > 0), `valid registry id for ${b.brand}`);
     assert.ok(b.score >= 0 && b.score <= 100);
     assert.ok(b.publicHygieneScore >= 0 && b.publicHygieneScore <= 100);
     assert.ok(b.coveragePct >= 0 && b.coveragePct <= 100);
   }
-  // Verify deterministic shards contain complete 6-area breakdowns for key institutions
+  // Verify deterministic shards contain complete 6-area breakdowns for key FDIC & NCUA institutions
   assert.equal(Object.keys(shards).length, SHARD_COUNT);
-  for (const cert of [628, 3510, 26881]) {
-    const sk = shardId(cert);
-    const full = shards[sk][String(cert)];
-    assert.ok(full && full.cert === cert, `shard ${sk} contains CERT ${cert}`);
+  for (const instId of ['fdic-628', 'fdic-3510', 'fdic-26881', 'ncua-5536']) {
+    const sk = shardId(instId);
+    const full = shards[sk][instId];
+    assert.ok(full && full.id === instId, `shard ${sk} contains ${instId}`);
     assert.equal(Object.keys(full.areas).length, 6);
   }
 });

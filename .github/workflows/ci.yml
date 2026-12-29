@@ -58,4 +58,4 @@ jobs:
     with:
       build: 'sh build.sh'
       folder: 'dist'
-      pages: '/ /?state=TX /?tab=methodology /?tab=contribute /?bank=628'
+      pages: '/ /?inst=credit-union /?state=TX /?tab=methodology /?tab=contribute /?bank=628 /?bank=ncua-5536'

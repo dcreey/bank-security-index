@@ -1,0 +1,17 @@
+# Gitleaks configuration (extends all default rules).
+# Public TLS 1.3 post-quantum key-exchange group names ("X25519MLKEM768") in historical commits
+# d21ef1d and 452f338 were stored under a JSON field named "keyExchange" on a single 6 MB minified line,
+# causing gitleaks' generic-api-key rule to match 2,880+ times and OOM on GitHub Actions.
+# Future commits use "tlsGroup" and 1-entry-per-line JSON formatting so this never recurs.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public TLS 1.3 post-quantum group name X25519MLKEM768 in historical single-line passive-scans.json commits (not a secret)"
+commits = [
+  "d21ef1d2083222a40f480d5e35a69e30bafc0e51ad8c4ac57c1d591b8a8e7944",
+  "452f338694e8c0e35abb2ffde9fbbb2d4c960c6812447d6e8365f4aea7e3c239"
+]
+paths = [
+  '''^data/passive-scans\.json$'''
+]

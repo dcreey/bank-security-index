@@ -148,7 +148,7 @@ try {
       })`);
       assert.equal(res.rows, 50);
       assert.equal(res.stats, 6);
-      assert.ok(/4,\d{3} total/.test(res.meta), `expected >4,000 banks in meta: ${res.meta}`);
+      assert.ok(/[78],\d{3} total/.test(res.meta), `expected >7,000 FDIC+NCUA institutions in meta: ${res.meta}`);
       assert.equal(res.hasAiBtn, true);
       assert.equal(res.askLinks, 4);
     });
@@ -208,7 +208,7 @@ try {
           return {
             title: detail.querySelector('h2').textContent,
             hasSmsNote: pre.includes('Mobile apps only use SMS 2FA'),
-            hasCert: pre.includes('FDIC CERT: 3510')
+            hasCert: pre.includes('FDIC CERT 3510')
           };
         })()`);
         assert.equal(out.title, 'Bank of America');
@@ -235,6 +235,33 @@ try {
         assert.ok(out.meta1.includes('Showing 1–50'));
         assert.ok(out.meta2.includes('Showing 51–100'));
         assert.ok(out.url.includes('state=TX') && out.url.includes('page=2'));
+      });
+    });
+
+    await workflow('Filter NCUA credit unions (?inst=credit-union) and open Navy Federal (?bank=ncua-5536)', async () => {
+      await runPage('/?inst=credit-union&bank=ncua-5536', async (evalJs) => {
+        const out = await evalJs(`(async () => {
+          await new Promise((ok, fail) => {
+            const stop = setTimeout(() => fail(new Error('timed out waiting for Navy Federal shard')), 6000);
+            const tick = () => {
+              const d = document.getElementById('bankDetail');
+              if (!d.hidden && d.querySelector('h2')) { clearTimeout(stop); ok(true); }
+              else setTimeout(tick, 40);
+            };
+            tick();
+          });
+          const detail = document.getElementById('bankDetail');
+          return {
+            instVal: document.getElementById('instSelect').value,
+            title: detail.querySelector('h2').textContent,
+            hasCharter: detail.textContent.includes('NCUA Charter 5536'),
+            hasVerifyBox: Boolean(detail.querySelector('.verify-box'))
+          };
+        })()`);
+        assert.equal(out.instVal, 'credit-union');
+        assert.equal(out.title, 'Navy Federal Credit Union');
+        assert.equal(out.hasCharter, true);
+        assert.equal(out.hasVerifyBox, true);
       });
     });
 
