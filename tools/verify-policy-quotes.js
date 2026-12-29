@@ -64,8 +64,9 @@ const CLAIM_KEYWORDS = {
   appRevocationPortal: /\b(?:revoke|remove access|stop sharing|unlink|disconnect|turn off|control hub|control tower|my controls|linked apps|data sharing dashboard)\b/i
 };
 
-// Reject quotes that sound like generic third-party tips or fraud-advisory news pages / credit-bureau alerts / foreign portals
-const GENERIC_TIP_RE = /^(?:consider using|you should use|we recommend using|what is a passkey\?|beware of|never share your|learn more about fraudulent emails|applications like google authenticator|some apps and websites)/i;
+// Reject quotes from generic cybersecurity education/blog pages, generic advice tips, foreign/business portals, or fraud-advisory news pages
+const GENERIC_EDU_URL_RE = /(?:\/(?:blog|blog-detail|articles|post|financial-education|financial-wellbeing|financial-tips|fraud-protection)\b|(?:understanding-multi-factor|what-is-two-factor|the-most-common-types-of|tips-to-keep|safety-tips|two-factor-authentication-scams|stay-one-step-ahead|scam-alert|goodbye-passwords|stop-phishing-with-passkeys|security-awareness|steps-you-can-take|why-you-should-use|protect-yourself-with-multifactor|two-factor-authentication-your-shield))/i;
+const GENERIC_TIP_RE = /(?:\b(?:where(?:ver)? possible|when(?:ever)? possible|where available|when available|some accounts (?:let|will)|other online accounts|most major services|are usually a stronger choice|consider a trusted 2fa|prefer an authenticator app|instead of text-message verification|carefully protect 2fa credentials|monitor your accounts closely|review transactions and account alerts|passkeys vs passwords|passkeys might sound complex|next generation of authentication|something you have\b.{0,25}security key|better\s*:\s*authenticator apps|popular, free apps that you can download|what is a passkey|some apps and websites|consider using|you should use|we recommend using|never share your|beware of|learn more about fraudulent emails|applications like google authenticator|lost, stolen, compromised, or disclosed)\b|^(?:•\s*)?authenticator apps?\s*\(e\.g\.|^(?:a )?passkeys?\s*[–,-]\s*a simpler)/i;
 const FOREIGN_OR_BIZ_RE = /\b(?:easyweb|webbroker|erzeugen|passwörter|einmal-passwörter|commercial advantage|business online banking)\b/i;
 const ALERT_ADVISORY_RE = /\b(?:security alerts? (?:and|&) fraudulent|fraud(?:ulent)? (?:and|&) questionable emails|scam alerts? (?:page|section)|fraud alert.{0,40}credit (?:bureau|file|report)|hawk alert|victim impact|placed (?:in|on) your credit (?:file|report))\b/i;
 
@@ -159,8 +160,15 @@ function main() {
         continue;
       }
 
-      // 3. Reject obvious generic advice, foreign/business portals, or fraud-news advisory pages when claiming value=true
-      if (FOREIGN_OR_BIZ_RE.test(quote) || /&(?:uuml|ouml|auml|szlig);/i.test(quote) || (prop.value === true && (GENERIC_TIP_RE.test(quote) || (field === 'securityAlerts' && ALERT_ADVISORY_RE.test(quote))))) {
+      // 3. Reject generic cybersecurity education pages, generic tips, foreign/business portals, title-only quotes, or fraud-news advisory pages
+      const srcUrl = page.final_url || rec.url || '';
+      const isTitleOnly = page.title && normalizeWs(quote).toLowerCase() === normalizeWs(page.title).toLowerCase();
+      if (
+        FOREIGN_OR_BIZ_RE.test(quote) ||
+        /&(?:uuml|ouml|auml|szlig);/i.test(quote) ||
+        isTitleOnly ||
+        (prop.value === true && (GENERIC_EDU_URL_RE.test(srcUrl) || GENERIC_TIP_RE.test(quote) || (field === 'securityAlerts' && ALERT_ADVISORY_RE.test(quote))))
+      ) {
         stats.rejectedGenericTip++;
         continue;
       }
@@ -225,10 +233,9 @@ function main() {
   console.log(JSON.stringify(stats, null, 2));
   if (acceptedList.length) {
     console.log(`\nAuto-accepted (${acceptedList.length}${APPLY ? ', APPLIED to data/policies.json' : ', dry-run — pass --apply to merge'}):`);
-    for (const a of acceptedList.slice(0, 30)) {
-      console.log(`  + ${a.domain} :: ${a.field}=${a.claim.value} | "${a.claim.quote.slice(0, 110)}${a.claim.quote.length > 110 ? '...' : ''}"`);
+    for (const a of acceptedList) {
+      console.log(`  + ${a.domain} :: ${a.field}=${a.claim.value} | "${a.claim.quote.slice(0, 130)}${a.claim.quote.length > 130 ? '...' : ''}"`);
     }
-    if (acceptedList.length > 30) console.log(`  ... +${acceptedList.length - 30} more`);
   }
   if (reviewQueue.length) {
     console.log(`\nQueued for human review (${reviewQueue.length} -> ${path.relative(ROOT, REVIEW_PATH)}):`);

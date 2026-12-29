@@ -27,6 +27,7 @@ function argVal(flag, fallback) {
 }
 const DOMAINS_ARG = argVal('--domains', null);
 const INCLUDE_ALERTS_ONLY = process.argv.includes('--include-alerts-only');
+const INCLUDE_KBA_ONLY = process.argv.includes('--include-kba-only');
 const MAX_PASSAGES_PER_DOMAIN = parseInt(argVal('--max-per-domain', '4'), 10);
 const MAX_PASSAGE_CHARS = parseInt(argVal('--max-chars', '950'), 10);
 
@@ -45,9 +46,14 @@ const HIGH_VALUE_CATEGORIES = [
   { id: 'multiKey', re: /\b(?:multiple passkeys|more than one passkey|additional passkey|enroll more than one|multiple security keys|backup (?:security )?key)\b/i },
   { id: 'transferLock', re: /\b(?:money transfer lock|transfer lock|block electronic money movement|outbound (?:wire|transfer)|wire (?:transfer )?limit|set transfer limits?)\b/i },
   { id: 'openBanking', re: /\b(?:open banking|financial data exchange|\bfdx\b|\boauth\b|without (?:having to )?shar(?:e|ing) (?:your )?(?:login|log-in|username|password)|direct api connection|linked apps?|revoke (?:your )?(?:permission|access|authorization)|stop sharing|control tower|control hub|my controls|data sharing dashboard)\b/i },
-  { id: 'kbaRecovery', re: /\b(?:security questions?|challenge questions?|knowledge[- ]based)\b/i },
+  { id: 'kbaRecovery', re: /\b(?:(?:no longer|replaced|eliminat(?:e|ed|ing)|remov(?:e|ed|ing)|don't|do not|never) (?:use |rely on |accept |allow )?(?:security|challenge) questions?|(?:security|challenge) questions? (?:are |have been )?(?:no longer|removed|eliminated|replaced|disabled))\b/i },
   { id: 'freezeSessions', re: /\b(?:sign out (?:of )?all (?:devices|sessions)|revoke (?:active )?sessions)\b/i }
 ];
+
+const BROAD_KBA_CATEGORY = {
+  id: 'kbaRecovery',
+  re: /\b(?:security questions?|challenge questions?|knowledge[- ]based)\b/i
+};
 
 const ALERTS_CATEGORY = {
   id: 'securityAlerts',
@@ -87,7 +93,11 @@ function extractPassagesFromPage(page) {
     .map((p) => p.replace(/\s+/g, ' ').trim())
     .filter((p) => p.length >= 30 && !NOISE_PARA_RE.test(p));
 
-  const activeCats = INCLUDE_ALERTS_ONLY ? [...HIGH_VALUE_CATEGORIES, ALERTS_CATEGORY] : HIGH_VALUE_CATEGORIES;
+  const activeCats = [
+    ...HIGH_VALUE_CATEGORIES,
+    ...(INCLUDE_KBA_ONLY ? [BROAD_KBA_CATEGORY] : []),
+    ...(INCLUDE_ALERTS_ONLY ? [ALERTS_CATEGORY] : [])
+  ];
 
   const hits = [];
   for (let i = 0; i < paras.length; i++) {

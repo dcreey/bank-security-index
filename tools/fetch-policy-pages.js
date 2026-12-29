@@ -37,9 +37,10 @@ function argVal(flag, fallback) {
 const TOP_N = argVal('--top', null) ? parseInt(argVal('--top', '200'), 10) : null;
 const ALL_MODE = process.argv.includes('--all');
 const DOMAINS_ARG = argVal('--domains', null);
-const MAX_PAGES = Math.max(1, Math.min(15, parseInt(argVal('--max-pages', '6'), 10)));
-const CONCURRENCY = Math.max(1, Math.min(40, parseInt(argVal('--concurrency', '20'), 10)));
+const MAX_PAGES = Math.max(1, Math.min(15, parseInt(argVal('--max-pages', '5'), 10)));
+const CONCURRENCY = Math.max(1, Math.min(48, parseInt(argVal('--concurrency', '36'), 10)));
 const REFRESH = process.argv.includes('--refresh');
+const STORE_HTML = process.argv.includes('--store-html');
 
 function openDb() {
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -385,7 +386,7 @@ async function crawlDomain(domain, db, stmts, fetchedDate) {
           res.lastModified,
           sha,
           title,
-          res.body,
+          STORE_HTML ? res.body : null,
           text,
           text.length,
           nowIso
