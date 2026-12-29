@@ -68,6 +68,7 @@ const CLAIM_KEYWORDS = {
 const GENERIC_EDU_URL_RE = /(?:\/(?:blog|blog-detail|articles|post|financial-education|financial-wellbeing|financial-tips|fraud-protection)\b|(?:understanding-multi-factor|what-is-two-factor|the-most-common-types-of|tips-to-keep|safety-tips|two-factor-authentication-scams|stay-one-step-ahead|scam-alert|goodbye-passwords|stop-phishing-with-passkeys|security-awareness|steps-you-can-take|why-you-should-use|protect-yourself-with-multifactor|two-factor-authentication-your-shield))/i;
 const GENERIC_TIP_RE = /(?:\b(?:where(?:ver)? possible|when(?:ever)? possible|where available|when available|some accounts (?:let|will)|other online accounts|most major services|are usually a stronger choice|consider a trusted 2fa|prefer an authenticator app|instead of text-message verification|carefully protect 2fa credentials|monitor your accounts closely|review transactions and account alerts|passkeys vs passwords|passkeys might sound complex|next generation of authentication|something you have\b.{0,25}security key|better\s*:\s*authenticator apps|popular, free apps that you can download|what is a passkey|some apps and websites|consider using|you should use|we recommend using|never share your|beware of|learn more about fraudulent emails|applications like google authenticator|lost, stolen, compromised, or disclosed)\b|^(?:•\s*)?authenticator apps?\s*\(e\.g\.|^(?:a )?passkeys?\s*[–,-]\s*a simpler)/i;
 const FOREIGN_OR_BIZ_RE = /\b(?:easyweb|webbroker|erzeugen|passwörter|einmal-passwörter|commercial advantage|business online banking)\b/i;
+const RESTRICTED_EXCEPTION_RE = /\b(?:who can['’]?t receive an? otp|unable to receive a one[- ]time passcode|do not need a yubikey|by invitation only|pilot program|upon request only|hardship|accessibility accommodation)\b/i;
 const ALERT_ADVISORY_RE = /\b(?:security alerts? (?:and|&) fraudulent|fraud(?:ulent)? (?:and|&) questionable emails|scam alerts? (?:page|section)|fraud alert.{0,40}credit (?:bureau|file|report)|hawk alert|victim impact|placed (?:in|on) your credit (?:file|report))\b/i;
 
 function normalizeWs(s) {
@@ -195,14 +196,15 @@ function main() {
         continue;
       }
 
-      if (REVIEW_ONLY_CLAIMS.has(field) || prop.confidence !== 'high' || prop.value === false) {
+      const isRestrictedException = RESTRICTED_EXCEPTION_RE.test(normPage);
+      if (REVIEW_ONLY_CLAIMS.has(field) || isRestrictedException || prop.confidence !== 'high' || prop.value === false) {
         stats.queuedForReview++;
         reviewQueue.push({
           domain: rec.domain,
           brand: rec.brand,
           field,
           confidence: prop.confidence || 'unknown',
-          reason: REVIEW_ONLY_CLAIMS.has(field) ? 'cap-or-high-sensitivity' : (prop.value === false ? 'negative-claim' : 'non-high-confidence'),
+          reason: isRestrictedException ? 'restricted-or-exception-only' : (REVIEW_ONLY_CLAIMS.has(field) ? 'cap-or-high-sensitivity' : (prop.value === false ? 'negative-claim' : 'non-high-confidence')),
           claim: claimObj
         });
       } else {

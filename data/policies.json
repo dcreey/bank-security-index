@@ -201,6 +201,7 @@
       "charters": [
         "fdic-6384"
       ],
+      "note": "PNC publishes a Personal Banking YubiKey page (pnc.com/en/personal-banking/banking/online-and-mobile-banking/security-key.html) exclusively for customers unable to receive SMS/landline OTPs (and incompatible with the PNC Mobile app), instructing customers who can receive OTPs not to use it — not credited as general self-serve hardwareKeySupported.",
       "claims": {
         "securityAlerts": {
           "value": true,
@@ -224,15 +225,6 @@
           "source": "PNC Account Linking & Open Banking",
           "sourceUrl": "https://www.pnc.com/en/customer-service/account-linking.html",
           "quote": "By linking your financial information to an external third party through PNC’s secure API, you'll be able to select which accounts to share, understand what type of data is being shared, and revoke access through the Control Hub in the PNC Mobile app.",
-          "verifiedDate": "2026-12-29"
-        },
-        "hardwareKeySupported": {
-          "value": true,
-          "tier": "tier2_policy",
-          "source": "Learn More About Security Keys (local LLM + verbatim verified)",
-          "sourceUrl": "https://www.pnc.com/en/personal-banking/banking/online-and-mobile-banking/security-key.html",
-          "quote": "Each YubiKey is associated with one unique PNC User ID – they can’t be shared.",
-          "contentSha256": "6685b243787a34e5b13211243d78ed2fd72629a7e9364bb824777438e2a1f0b0",
           "verifiedDate": "2026-12-29"
         }
       }
