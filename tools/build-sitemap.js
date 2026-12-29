@@ -1,4 +1,4 @@
-// Writes sitemap.xml: main index, methodology, contribute views, and each bank's detail view (lab rule 23).
+// Writes sitemap.xml: main index, methodology, contribute views, all state views, and top 200 largest banks (lab rule 23).
 // Run by build.sh: node tools/build-sitemap.js <output file>.
 'use strict';
 const fs = require('fs');
@@ -10,11 +10,15 @@ const SITE = 'https://bank-security.usefulailab.org';
 function build() {
   const idx = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/index.json'), 'utf8'));
   const d = idx.builtDate || new Date().toISOString().slice(0, 10);
+  const topByAssets = [...idx.banks]
+    .sort((a, b) => ((b.assetsBillions || 0) - (a.assetsBillions || 0)) || (a.cert - b.cert))
+    .slice(0, 200);
   const urls = [
     `${SITE}/`,
     `${SITE}/?tab=methodology`,
     `${SITE}/?tab=contribute`,
-    ...idx.banks.map((b) => `${SITE}/?bank=${b.cert}`)
+    ...(idx.states || []).map((st) => `${SITE}/?state=${st.code}`),
+    ...topByAssets.map((b) => `${SITE}/?bank=${b.cert}`)
   ];
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +

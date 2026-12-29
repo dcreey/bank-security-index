@@ -104,9 +104,8 @@ async function runPage(urlPath, fn) {
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
       return r.result.value;
     };
-    // Wait until index data has finished loading and rendered stats + rows
     await evalJs(`new Promise((ok, fail) => {
-      const stop = setTimeout(() => fail(new Error('timed out waiting for data')), 8000);
+      const stop = setTimeout(() => fail(new Error('timed out waiting for data')), 10000);
       const tick = () => {
         if (document.querySelectorAll('#statsBar .stat').length > 0 && !document.querySelector('#banksBody').textContent.includes('Loading')) {
           clearTimeout(stop); ok(true);
@@ -138,42 +137,51 @@ async function workflow(name, fn) {
 
 try {
   // --- Smoke workflows (always run) ---
-  await workflow('Load main index, verify all 26 banks render with scores and Copy for AI', async () => {
+  await workflow('Load main index, verify nationwide FDIC dataset paginates to 50 rows with stats and Copy for AI', async () => {
     await runPage('/', async (evalJs) => {
       const res = await evalJs(`({
         rows: document.querySelectorAll('#banksBody tr').length,
         stats: document.querySelectorAll('#statsBar .stat').length,
+        meta: document.getElementById('resultMeta').textContent,
         hasAiBtn: Boolean(document.querySelector('#indexAiCopy .ai-btn')),
         askLinks: document.querySelectorAll('#indexAiCopy .ai-ask').length
       })`);
-      assert.ok(res.rows >= 20, `expected >= 20 bank rows, got ${res.rows}`);
+      assert.equal(res.rows, 50);
       assert.equal(res.stats, 6);
+      assert.ok(/4,\d{3} total/.test(res.meta), `expected >4,000 banks in meta: ${res.meta}`);
       assert.equal(res.hasAiBtn, true);
       assert.equal(res.askLinks, 4);
     });
   });
 
-  await workflow('Search for Chase, open its detail view, verify weakest-link cap and URL state', async () => {
+  await workflow('Search for Chase (CERT 628), load its detail shard, verify weakest-link cap and URL state', async () => {
     await runPage('/', async (evalJs) => {
-      const out = await evalJs(`(() => {
+      const out = await evalJs(`(async () => {
         const input = document.getElementById('qInput');
-        input.value = 'Chase';
+        input.value = '628';
         input.dispatchEvent(new Event('input', { bubbles: true }));
-        const rowsAfterSearch = document.querySelectorAll('#banksBody tr').length;
-        document.querySelector('#banksBody .bank-name-btn').click();
+        const btn = [...document.querySelectorAll('#banksBody .bank-name-btn')].find((b) => b.textContent === 'Chase');
+        btn.click();
+        await new Promise((ok, fail) => {
+          const stop = setTimeout(() => fail(new Error('timed out waiting for shard detail')), 6000);
+          const tick = () => {
+            const d = document.getElementById('bankDetail');
+            if (!d.hidden && d.querySelector('h2')) { clearTimeout(stop); ok(true); }
+            else setTimeout(tick, 40);
+          };
+          tick();
+        });
         const detail = document.getElementById('bankDetail');
         return {
-          rowsAfterSearch,
           url: location.search,
-          detailVisible: !detail.hidden,
+          title: detail.querySelector('h2').textContent,
           hasCap: detail.textContent.includes('Weakest-link cap'),
           hasCert: detail.textContent.includes('FDIC CERT 628'),
           hasQuote: detail.textContent.includes('Passkeys only work on the web.')
         };
       })()`);
-      assert.equal(out.rowsAfterSearch, 1);
       assert.ok(out.url.includes('bank=628'), `URL carries bank=628: ${out.url}`);
-      assert.equal(out.detailVisible, true);
+      assert.equal(out.title, 'Chase');
       assert.equal(out.hasCap, true);
       assert.equal(out.hasCert, true);
       assert.equal(out.hasQuote, true);
@@ -181,37 +189,52 @@ try {
   });
 
   if (!SMOKE_ONLY) {
-    // --- Full E2E workflows ---
-    await workflow('Deep-link directly to Bank of America (?bank=3510) and inspect Copy for AI payload', async () => {
+    await workflow('Deep-link directly to Bank of America (?bank=3510) shard and inspect Copy for AI payload', async () => {
       await runPage('/?bank=3510', async (evalJs) => {
-        const out = await evalJs(`(() => {
+        const out = await evalJs(`(async () => {
+          await new Promise((ok, fail) => {
+            const stop = setTimeout(() => fail(new Error('timed out waiting for Bank of America shard')), 6000);
+            const tick = () => {
+              const d = document.getElementById('bankDetail');
+              if (!d.hidden && d.querySelector('h2')) { clearTimeout(stop); ok(true); }
+              else setTimeout(tick, 40);
+            };
+            tick();
+          });
           const detail = document.getElementById('bankDetail');
           const see = detail.querySelector('.ai-see');
           see.open = true;
           const pre = see.querySelector('pre').textContent;
           return {
-            visible: !detail.hidden,
             title: detail.querySelector('h2').textContent,
             hasSmsNote: pre.includes('Mobile apps only use SMS 2FA'),
             hasCert: pre.includes('FDIC CERT: 3510')
           };
         })()`);
-        assert.equal(out.visible, true);
         assert.equal(out.title, 'Bank of America');
         assert.equal(out.hasSmsNote, true);
         assert.equal(out.hasCert, true);
       });
     });
 
-    await workflow('Filter online-only banks, sort by Public Hygiene, and verify SoFi ranks first', async () => {
-      await runPage('/?type=online&sort=public', async (evalJs) => {
+    await workflow('Filter Texas banks (?state=TX) and paginate to page 2', async () => {
+      await runPage('/?state=TX', async (evalJs) => {
         const out = await evalJs(`(() => {
-          const names = [...document.querySelectorAll('#banksBody .bank-name-btn')].map((b) => b.textContent);
-          return { count: names.length, first: names[0], url: location.search };
+          const stateVal = document.getElementById('stateSelect').value;
+          const meta1 = document.getElementById('resultMeta').textContent;
+          const nextBtn = document.querySelectorAll('#pagerTop button')[1];
+          nextBtn.click();
+          return {
+            stateVal,
+            meta1,
+            meta2: document.getElementById('resultMeta').textContent,
+            url: location.search
+          };
         })()`);
-        assert.ok(out.count >= 6 && out.count <= 12);
-        assert.equal(out.first, 'SoFi Bank');
-        assert.ok(out.url.includes('type=online') && out.url.includes('sort=public'));
+        assert.equal(out.stateVal, 'TX');
+        assert.ok(out.meta1.includes('Showing 1–50'));
+        assert.ok(out.meta2.includes('Showing 51–100'));
+        assert.ok(out.url.includes('state=TX') && out.url.includes('page=2'));
       });
     });
 
@@ -225,7 +248,7 @@ try {
           return { methVisible, rubricRows, contribVisible, url: location.search };
         })()`);
         assert.equal(out.methVisible, true);
-        assert.equal(out.rubricRows, 7); // 6 areas + total row
+        assert.equal(out.rubricRows, 7);
         assert.equal(out.contribVisible, true);
         assert.ok(out.url.includes('tab=contribute'));
       });

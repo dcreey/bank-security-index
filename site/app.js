@@ -1,5 +1,6 @@
-// Client application for U.S. Bank Cybersecurity Readiness Index.
+// Client application for U.S. Bank Cybersecurity Readiness Index (~4,100+ active FDIC-insured U.S. banks).
 // Pure vanilla JS, zero third-party requests, uses vendored Useful AI Lab kit (LabUrlState + LabAiCopy).
+// Loads compact /data/index.json on startup and fetches individual /data/shards/<cert % 64>.json on demand.
 (function () {
   'use strict';
 
@@ -7,12 +8,17 @@
   var AiCopy = window.LabAiCopy;
   var Scoring = window.BankSecurityScoring;
 
+  var PAGE_SIZE = 50;
+
   var FIELDS = {
     tab: { type: 'enum', values: ['index', 'methodology', 'contribute'], default: 'index' },
     q: { type: 'string', max: 120 },
+    state: { type: 'string', max: 4, default: 'all' },
+    size: { type: 'enum', values: ['all', 'mega', 'large', 'midsize', 'community'], default: 'all' },
     type: { type: 'enum', values: ['all', 'retail', 'online'], default: 'all' },
     factor: { type: 'enum', values: ['all', 'phishing-resistant', 'app-or-token', 'sms-voice-email', 'none-documented'], default: 'all' },
-    sort: { type: 'enum', values: ['score', 'public', 'login', 'email', 'web', 'assets', 'name'], default: 'score' },
+    sort: { type: 'enum', values: ['score', 'public', 'assets', 'login', 'email', 'web', 'name'], default: 'score' },
+    page: { type: 'int', default: 1, min: 1 },
     bank: { type: 'int', min: 1 }
   };
 
@@ -24,6 +30,8 @@
   };
 
   var DATA = null;
+  var SHARD_CACHE = {};
+  var ACTIVE_DETAIL_TOKEN = 0;
   var view = UrlState.read(FIELDS, location.search);
   var indexAiBox = null;
 
@@ -34,6 +42,7 @@
         if (k === 'className') node.className = attrs[k];
         else if (k === 'text') node.textContent = attrs[k];
         else if (k === 'onClick') node.addEventListener('click', attrs[k]);
+        else if (k === 'disabled') node.disabled = Boolean(attrs[k]);
         else if (attrs[k] != null) node.setAttribute(k, String(attrs[k]));
       });
     }
@@ -67,13 +76,38 @@
 
   function formatAssets(b) {
     if (b.assetsBillions == null) return '—';
-    return '$' + b.assetsBillions.toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'B';
+    if (b.assetsBillions >= 1) return '$' + b.assetsBillions.toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'B';
+    var millions = Math.round(b.assetsBillions * 1000);
+    return '$' + millions.toLocaleString('en-US') + 'M';
+  }
+
+  function shardKey(cert) {
+    var count = (DATA && DATA.shardCount) || 64;
+    var n = cert % count;
+    return (n < 10 ? '0' : '') + String(n);
+  }
+
+  function loadBankDetail(cert) {
+    var sk = shardKey(cert);
+    if (SHARD_CACHE[sk]) return Promise.resolve(SHARD_CACHE[sk][String(cert)] || null);
+    return fetch('/data/shards/' + sk + '.json')
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (obj) {
+        SHARD_CACHE[sk] = obj;
+        return obj[String(cert)] || null;
+      });
   }
 
   function filteredBanks() {
     if (!DATA) return [];
     var q = (view.q || '').trim().toLowerCase();
+    var st = (view.state || 'all').toUpperCase();
     var list = DATA.banks.filter(function (b) {
+      if (st !== 'ALL' && b.state !== st) return false;
+      if (view.size !== 'all' && b.sizeTier !== view.size) return false;
       if (view.type !== 'all' && b.type !== view.type) return false;
       if (view.factor !== 'all' && b.bestFactor !== view.factor) return false;
       if (q) {
@@ -84,28 +118,43 @@
     });
 
     list.sort(function (a, b) {
-      if (view.sort === 'public') return (b.publicHygieneScore - a.publicHygieneScore) || (b.score - a.score);
-      if (view.sort === 'login') return (b.areas.login.score - a.areas.login.score) || (b.score - a.score);
-      if (view.sort === 'email') return (b.areas.email.score - a.areas.email.score) || (b.score - a.score);
-      if (view.sort === 'web') return (b.areas.web.score - a.areas.web.score) || (b.score - a.score);
+      if (view.sort === 'public') return (b.publicHygieneScore - a.publicHygieneScore) || (b.score - a.score) || ((b.assetsBillions || 0) - (a.assetsBillions || 0));
       if (view.sort === 'assets') return ((b.assetsBillions || 0) - (a.assetsBillions || 0)) || (b.score - a.score);
+      if (view.sort === 'login') return (b.areaScores.login - a.areaScores.login) || (b.score - a.score);
+      if (view.sort === 'email') return (b.areaScores.email - a.areaScores.email) || (b.score - a.score);
+      if (view.sort === 'web') return (b.areaScores.web - a.areaScores.web) || (b.score - a.score);
       if (view.sort === 'name') return a.brand.localeCompare(b.brand);
       return (b.score - a.score) || (b.publicHygieneScore - a.publicHygieneScore) || ((b.assetsBillions || 0) - (a.assetsBillions || 0));
     });
     return list;
   }
 
+  function populateStates() {
+    var sel = document.getElementById('stateSelect');
+    sel.innerHTML = '';
+    sel.appendChild(el('option', { value: 'all', text: 'All states (' + DATA.stats.bankCount.toLocaleString('en-US') + ')' }));
+    (DATA.states || []).forEach(function (st) {
+      sel.appendChild(el('option', { value: st.code, text: st.code + ' (' + st.count.toLocaleString('en-US') + ')' }));
+    });
+    if (view.state && view.state !== 'all') {
+      var up = view.state.toUpperCase();
+      var exists = (DATA.states || []).some(function (st) { return st.code === up; });
+      view.state = exists ? up : 'all';
+    }
+  }
+
   function renderStats() {
     var s = DATA.stats;
     var bar = document.getElementById('statsBar');
     bar.innerHTML = '';
+    var pct = function (n) { return s.bankCount ? Math.round((n / s.bankCount) * 100) + '%' : '0%'; };
     var cards = [
-      { num: String(s.bankCount), lbl: 'U.S. banks tracked (' + s.retailCount + ' retail, ' + s.onlineCount + ' online)' },
-      { num: s.phishingResistantCount + ' / ' + s.bankCount, lbl: 'Document passkeys or security keys' },
-      { num: s.postQuantumTlsCount + ' / ' + s.bankCount, lbl: 'TLS 1.3 + Post-Quantum (ML-KEM)' },
-      { num: s.validSecurityTxtCount + ' / ' + s.bankCount, lbl: 'Valid RFC 9116 security.txt' },
-      { num: s.avgPublicHygiene + '%', lbl: 'Avg passive public hygiene (Tier 1)' },
-      { num: s.avgCoveragePct + '%', lbl: 'Avg rubric verified so far' }
+      { num: s.bankCount.toLocaleString('en-US'), lbl: 'Active FDIC U.S. banks scanned (' + s.uniqueDomains.toLocaleString('en-US') + ' domains)' },
+      { num: s.dmarcRejectCount.toLocaleString('en-US') + ' (' + pct(s.dmarcRejectCount) + ')', lbl: 'Enforce DMARC p=reject' },
+      { num: s.postQuantumTlsCount.toLocaleString('en-US') + ' (' + pct(s.postQuantumTlsCount) + ')', lbl: 'TLS 1.3 + Post-Quantum (ML-KEM)' },
+      { num: s.validSecurityTxtCount.toLocaleString('en-US') + ' (' + pct(s.validSecurityTxtCount) + ')', lbl: 'Valid RFC 9116 security.txt' },
+      { num: String(s.phishingResistantCount), lbl: 'Document passkeys / security keys in open feeds' },
+      { num: s.avgPublicHygiene + '%', lbl: 'National avg passive public hygiene (Tier 1)' }
     ];
     cards.forEach(function (c) {
       bar.appendChild(el('div', { className: 'stat' }, [
@@ -118,27 +167,32 @@
   function buildIndexCopyText() {
     var list = filteredBanks();
     var pageUrl = UrlState.url(FIELDS, view);
+    var sample = list.slice(0, 60);
     return AiCopy.build({
-      intro: 'U.S. Bank Cybersecurity Readiness Index (Useful AI Lab) — observable customer-facing account-takeover protections across ' + list.length + ' U.S. banks.',
+      intro: 'U.S. Bank Cybersecurity Readiness Index (Useful AI Lab) — observable customer-facing account-takeover protections across ' + DATA.stats.bankCount.toLocaleString('en-US') + ' active FDIC-insured U.S. banks.',
       url: pageUrl,
       blocks: [
         {
-          heading: 'Current comparison (' + list.length + ' of ' + DATA.banks.length + ' banks, sorted by ' + view.sort + ')',
+          heading: 'Current filtered view (' + list.length.toLocaleString('en-US') + ' matching banks, sorted by ' + view.sort + ')',
           lines: [
-            'Scanned: ' + DATA.scannedDate + ' | Open feeds fetched: ' + DATA.feedsFetchedDate + ' | Rubric v' + DATA.rubricVersion
+            'Passive scan: ' + DATA.scannedDate + ' | Open feeds: ' + DATA.feedsFetchedDate + ' | Rubric v' + DATA.rubricVersion,
+            'National stats: ' + DATA.stats.dmarcRejectCount.toLocaleString('en-US') + '/' + DATA.stats.bankCount.toLocaleString('en-US') + ' DMARC p=reject; ' +
+            DATA.stats.postQuantumTlsCount.toLocaleString('en-US') + '/' + DATA.stats.bankCount.toLocaleString('en-US') + ' TLS 1.3 Post-Quantum ML-KEM; ' +
+            DATA.stats.validSecurityTxtCount.toLocaleString('en-US') + '/' + DATA.stats.bankCount.toLocaleString('en-US') + ' valid security.txt.'
           ],
           table: {
-            head: ['Bank', 'FDIC CERT', 'Score /100', 'Public Hygiene', 'Best Login Factor', 'Strictest Enforceable Policy', 'Coverage', 'Weakest-Link Cap'],
-            rows: list.map(function (b) {
+            head: ['Bank', 'State', 'FDIC CERT', 'Assets', 'Score /100', 'Public Hygiene', 'Best Login Factor', 'Strictest Enforceable Policy', 'Coverage'],
+            rows: sample.map(function (b) {
               return [
                 b.brand,
+                b.state || '—',
                 b.cert,
+                formatAssets(b),
                 b.score + '/100',
                 b.publicHygieneScore + '%',
                 b.bestFactorShort,
                 b.strictestEnforceablePolicy,
-                b.coveragePct + '%',
-                b.capsApplied.length ? b.capsApplied.map(function (c) { return c.label; }).join('; ') : 'None'
+                b.coveragePct + '%'
               ];
             }),
             total: list.length,
@@ -209,19 +263,8 @@
     });
   }
 
-  function renderBankDetail() {
+  function paintBankDetail(b) {
     var box = document.getElementById('bankDetail');
-    if (!view.bank) {
-      box.hidden = true;
-      box.innerHTML = '';
-      return;
-    }
-    var b = DATA.banks.find(function (x) { return x.cert === view.bank; });
-    if (!b) {
-      box.hidden = true;
-      box.innerHTML = '';
-      return;
-    }
     box.hidden = false;
     box.innerHTML = '';
 
@@ -356,19 +399,85 @@
     box.appendChild(aiWrap);
   }
 
+  function renderBankDetail() {
+    var box = document.getElementById('bankDetail');
+    var token = ++ACTIVE_DETAIL_TOKEN;
+    if (!view.bank) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    var summary = DATA.banks.find(function (x) { return x.cert === view.bank; });
+    if (!summary) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = '';
+    box.appendChild(el('p', { className: 'muted', text: 'Loading detailed evidence for ' + summary.brand + ' (FDIC CERT ' + summary.cert + ')…' }));
+
+    loadBankDetail(summary.cert)
+      .then(function (full) {
+        if (token !== ACTIVE_DETAIL_TOKEN) return;
+        if (!full) {
+          box.innerHTML = '';
+          box.appendChild(el('p', { className: 'muted', text: 'Detailed evidence not found for FDIC CERT ' + summary.cert + '.' }));
+          return;
+        }
+        paintBankDetail(full);
+      })
+      .catch(function (err) {
+        if (token !== ACTIVE_DETAIL_TOKEN) return;
+        box.innerHTML = '';
+        box.appendChild(el('p', { className: 'muted', text: 'Failed to load bank evidence: ' + err.message }));
+      });
+  }
+
+  function renderPager(host, page, totalPages) {
+    host.innerHTML = '';
+    if (totalPages <= 1) return;
+    var go = function (nextPage) {
+      view.page = nextPage;
+      UrlState.sync(FIELDS, view, { push: true });
+      renderTable();
+      if (indexAiBox) indexAiBox.update();
+    };
+    host.appendChild(el('button', { type: 'button', className: 'ghost small', text: '← Prev', disabled: page <= 1, onClick: function () { go(page - 1); } }));
+    host.appendChild(el('span', { text: 'Page ' + page + ' of ' + totalPages }));
+    host.appendChild(el('button', { type: 'button', className: 'ghost small', text: 'Next →', disabled: page >= totalPages, onClick: function () { go(page + 1); } }));
+  }
+
   function renderTable() {
     var list = filteredBanks();
-    var body = document.getElementById('banksBody');
+    var total = list.length;
+    var totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (view.page > totalPages) view.page = totalPages;
+    if (view.page < 1) view.page = 1;
+
+    var startIdx = (view.page - 1) * PAGE_SIZE;
+    var pageItems = list.slice(startIdx, startIdx + PAGE_SIZE);
+
     var meta = document.getElementById('resultMeta');
-    meta.textContent = 'Showing ' + list.length + ' of ' + DATA.banks.length + ' U.S. banks · Click any bank for full 6-area evidence, raw DNS/TLS records, and citations.';
+    if (total === 0) {
+      meta.textContent = '0 of ' + DATA.banks.length.toLocaleString('en-US') + ' U.S. banks match the current filters.';
+    } else {
+      meta.textContent = 'Showing ' + (startIdx + 1).toLocaleString('en-US') + '–' + (startIdx + pageItems.length).toLocaleString('en-US') +
+        ' of ' + total.toLocaleString('en-US') + ' matching U.S. banks (' + DATA.banks.length.toLocaleString('en-US') + ' total) · Click any bank for full evidence.';
+    }
+
+    renderPager(document.getElementById('pagerTop'), view.page, totalPages);
+    renderPager(document.getElementById('pagerBottom'), view.page, totalPages);
+
+    var body = document.getElementById('banksBody');
     body.innerHTML = '';
 
-    if (!list.length) {
+    if (!pageItems.length) {
       body.appendChild(el('tr', null, el('td', { colspan: '7', className: 'muted', text: 'No banks match the current filters.' })));
       return;
     }
 
-    list.forEach(function (b) {
+    pageItems.forEach(function (b) {
       var openBank = function () {
         view.tab = 'index';
         view.bank = b.cert;
@@ -381,11 +490,11 @@
       var tr = el('tr', { className: view.bank === b.cert ? 'selected' : '' }, [
         el('td', null, [
           el('button', { type: 'button', className: 'bank-name-btn', text: b.brand, onClick: openBank }),
-          el('span', { className: 'subline', text: 'CERT ' + b.cert + ' · ' + b.domain + ' · ' + formatAssets(b) })
+          el('span', { className: 'subline', text: 'CERT ' + b.cert + (b.state ? ' · ' + b.state : '') + ' · ' + b.domain + ' · ' + formatAssets(b) })
         ]),
         el('td', { className: 'n' }, [
           el('span', { className: 'score-pill ' + scoreClass(b.score), text: String(b.score) }),
-          b.capsApplied.length ? el('span', { className: 'subline', text: 'capped' }) : null
+          b.caps.length ? el('span', { className: 'subline', text: 'capped' }) : null
         ]),
         el('td', { className: 'n', text: b.publicHygieneScore + '%' }),
         el('td', null, [
@@ -393,7 +502,7 @@
         ]),
         el('td', null, [
           el('span', { className: 'badge ' + enforceableBadgeClass(b.strictestEnforceableStatus), text: b.strictestEnforceablePolicy }),
-          b.capsApplied.length ? el('span', { className: 'badge bad', text: b.capsApplied[0].label }) : null
+          b.capLabel ? el('span', { className: 'badge bad', text: b.capLabel }) : null
         ]),
         el('td', { className: 'n', text: b.coveragePct + '%' }),
         el('td', null, [
@@ -442,6 +551,8 @@
 
   function syncControlsFromView() {
     document.getElementById('qInput').value = view.q || '';
+    document.getElementById('stateSelect').value = view.state || 'all';
+    document.getElementById('sizeSelect').value = view.size;
     document.getElementById('typeSelect').value = view.type;
     document.getElementById('factorSelect').value = view.factor;
     document.getElementById('sortSelect').value = view.sort;
@@ -478,15 +589,17 @@
 
     document.getElementById('qInput').addEventListener('input', function (ev) {
       view.q = ev.target.value;
+      view.page = 1;
       UrlState.sync(FIELDS, view);
       renderTable();
       if (indexAiBox) indexAiBox.update();
     });
 
-    ['typeSelect', 'factorSelect', 'sortSelect'].forEach(function (id) {
+    ['stateSelect', 'sizeSelect', 'typeSelect', 'factorSelect', 'sortSelect'].forEach(function (id) {
       var key = id.replace('Select', '');
       document.getElementById(id).addEventListener('change', function (ev) {
         view[key] = ev.target.value;
+        view.page = 1;
         UrlState.sync(FIELDS, view);
         renderTable();
         if (indexAiBox) indexAiBox.update();
@@ -494,7 +607,7 @@
     });
 
     document.getElementById('resetBtn').addEventListener('click', function () {
-      view = { tab: 'index', q: '', type: 'all', factor: 'all', sort: 'score', bank: null };
+      view = { tab: 'index', q: '', state: 'all', size: 'all', type: 'all', factor: 'all', sort: 'score', page: 1, bank: null };
       UrlState.sync(FIELDS, view, { push: true });
       renderAll();
     });
@@ -514,6 +627,7 @@
       })
       .then(function (json) {
         DATA = json;
+        populateStates();
         renderStats();
         renderMethodology();
         renderTable();
@@ -526,7 +640,7 @@
         });
         aiHost.appendChild(indexAiBox);
         document.getElementById('footerDates').textContent =
-          'Rubric v' + DATA.rubricVersion + ' · Passive scans: ' + DATA.scannedDate +
+          'Rubric v' + DATA.rubricVersion + ' · ' + DATA.stats.bankCount.toLocaleString('en-US') + ' FDIC banks · Passive scans: ' + DATA.scannedDate +
           ' · Open feeds: ' + DATA.feedsFetchedDate + ' · Policies audited: ' + DATA.policiesAuditedDate;
         renderAll();
       })

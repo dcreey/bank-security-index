@@ -1,19 +1,21 @@
 #!/usr/bin/env node
-// Fetches official FDIC BankFind Suite metadata and license-clean open datasets for every bank in data/roster.json:
-// - FDIC BankFind Suite API (Public Domain — U.S. Government)
+// Fetches ALL active FDIC-insured U.S. banks with a valid public website from the official FDIC BankFind Suite API
+// (Public Domain), merges curated consumer-domain overrides (data/overrides.json), and matches license-clean open
+// datasets:
 // - 2FA Directory v4 (CC-BY-4.0 — https://2fa.directory)
 // - Passkeys Directory / 2FA Directory Passkeys API (CC-BY-4.0 — https://passkeys.2fa.directory)
 // - Dashlane Passkeys Resources (MIT — https://github.com/Dashlane/passkeys-resources)
 // - disclose.io DIODB (CC0-1.0 — https://disclose.io)
 // - bounty-targets-data (MIT — https://github.com/arkadiyt/bounty-targets-data)
-// Writes data/feeds.json with full source attribution and fetch dates. Zero npm dependencies (Node 22+).
+// Writes data/roster.json and data/feeds.json. Zero npm dependencies (Node 22+).
 'use strict';
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
+const OVERRIDES_PATH = path.join(ROOT, 'data/overrides.json');
 const ROSTER_PATH = path.join(ROOT, 'data/roster.json');
-const OUT_PATH = path.join(ROOT, 'data/feeds.json');
+const FEEDS_PATH = path.join(ROOT, 'data/feeds.json');
 
 const SOURCES = {
   fdic: {
@@ -56,22 +58,116 @@ const SOURCES = {
 const UA = 'UsefulAILab-BankSecurityIndex/1.0 (+https://bank-security.usefulailab.org)';
 
 async function fetchJson(url) {
-  const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(25000) });
+  const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return res.json();
 }
 
 async function fetchText(url) {
-  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(25000) });
+  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return res.text();
 }
 
-function domainsFor(bank) {
-  return [bank.domain, ...(bank.altDomains || [])].map((d) => d.toLowerCase().replace(/^www\./, ''));
+function cleanDomain(raw) {
+  if (!raw) return '';
+  let s = String(raw).trim().toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/^\/\//, '')
+    .split(/[/?#]/)[0]
+    .replace(/:\d+$/, '')
+    .replace(/\.+$/, '')
+    .replace(/^www\./, '');
+  if (!s || !s.includes('.') || /[^a-z0-9.-]/.test(s) || s.startsWith('-') || s.startsWith('.')) return '';
+  const parts = s.split('.');
+  if (parts.some((p) => !p.length) || parts[parts.length - 1].length < 2) return '';
+  return s;
 }
 
-function matchDomainObject(obj, domains) {
+function registrableDomain(host) {
+  const parts = host.split('.');
+  if (parts.length <= 2) return host;
+  // Standard U.S. banking domains (.com, .bank, .net, .org, .us, .co, .io)
+  return parts.slice(-2).join('.');
+}
+
+function extractHost(urlStr) {
+  if (!urlStr) return '';
+  try {
+    return cleanDomain(new URL(urlStr.startsWith('http') ? urlStr : `https://${urlStr}`).hostname);
+  } catch {
+    return '';
+  }
+}
+
+async function fetchAllActiveFdic() {
+  const rows = [];
+  let indexTimestamp = null;
+  const fields = 'CERT,FED_RSSD,NAME,CITY,STALP,ASSET,DEP,WEBADDR,BKCLASS,REGAGNT,ACTIVE,OFFDOM,REPDTE';
+  for (let offset = 0; offset < 10000; offset += 1000) {
+    const url = `https://api.fdic.gov/banks/institutions?filters=ACTIVE%3A1&fields=${fields}&sort_by=ASSET&sort_order=DESC&limit=1000&offset=${offset}`;
+    const data = await fetchJson(url);
+    if (!indexTimestamp && data.meta && data.meta.index) indexTimestamp = data.meta.index.createTimestamp;
+    if (!data.data || !data.data.length) break;
+    for (const item of data.data) rows.push(item.data);
+    if (data.data.length < 1000) break;
+  }
+  return { rows, indexTimestamp };
+}
+
+function buildDiscloseIndex(programs) {
+  const byDomain = new Map();
+  for (const p of programs) {
+    const hosts = [extractHost(p.policy_url), extractHost(p.contact_url), extractHost(p.securitytxt_url)];
+    const emailDom = p.contact_email && p.contact_email.includes('@') ? cleanDomain(p.contact_email.split('@')[1]) : '';
+    if (emailDom) hosts.push(emailDom);
+    const rec = {
+      programName: p.program_name || null,
+      policyUrl: p.policy_url || null,
+      contactUrl: p.contact_url || null,
+      contactEmail: p.contact_email || null,
+      offersBounty: p.offers_bounty || null,
+      safeHarbor: p.safe_harbor || null,
+      securitytxtUrl: p.securitytxt_url || null,
+      policyUrlStatus: p.policy_url_status || null
+    };
+    for (const h of hosts) {
+      if (!h) continue;
+      if (!byDomain.has(h)) byDomain.set(h, rec);
+      const reg = registrableDomain(h);
+      if (reg && !byDomain.has(reg)) byDomain.set(reg, rec);
+    }
+  }
+  return byDomain;
+}
+
+function buildBountyIndex(lines) {
+  const byReg = new Map();
+  for (const line of lines) {
+    const clean = cleanDomain(line.replace(/^\*\./, ''));
+    if (!clean) continue;
+    const reg = registrableDomain(clean);
+    for (const key of new Set([clean, reg])) {
+      if (!byReg.has(key)) byReg.set(key, []);
+      const arr = byReg.get(key);
+      if (arr.length < 5 && !arr.includes(line)) arr.push(line);
+    }
+  }
+  return byReg;
+}
+
+function domainsFor(bank) {
+  const raw = [bank.domain, ...(bank.altDomains || [])].filter(Boolean);
+  const out = [];
+  for (const d of raw) {
+    if (!out.includes(d)) out.push(d);
+    const reg = registrableDomain(d);
+    if (reg && !out.includes(reg)) out.push(reg);
+  }
+  return out;
+}
+
+function matchObj(obj, domains) {
   if (!obj) return null;
   for (const d of domains) {
     if (obj[d]) return { matchedDomain: d, entry: obj[d] };
@@ -79,84 +175,14 @@ function matchDomainObject(obj, domains) {
   return null;
 }
 
-function extractHost(urlStr) {
-  if (!urlStr) return '';
-  try {
-    return new URL(urlStr.startsWith('http') ? urlStr : `https://${urlStr}`).hostname.toLowerCase().replace(/^www\./, '');
-  } catch {
-    return '';
-  }
-}
-
-function matchDisclose(programs, bank) {
-  const domains = domainsFor(bank);
-  for (const p of programs) {
-    const hosts = [extractHost(p.policy_url), extractHost(p.contact_url), extractHost(p.securitytxt_url)];
-    const emailDom = p.contact_email && p.contact_email.includes('@') ? p.contact_email.split('@')[1].toLowerCase() : '';
-    if (emailDom) hosts.push(emailDom);
-    for (const d of domains) {
-      if (hosts.some((h) => h === d || h.endsWith('.' + d))) {
-        return {
-          programName: p.program_name || null,
-          policyUrl: p.policy_url || null,
-          contactUrl: p.contact_url || null,
-          contactEmail: p.contact_email || null,
-          offersBounty: p.offers_bounty || null,
-          safeHarbor: p.safe_harbor || null,
-          securitytxtUrl: p.securitytxt_url || null,
-          policyUrlStatus: p.policy_url_status || null
-        };
-      }
-    }
-  }
-  return null;
-}
-
-function matchBountyDomains(domainSet, bank) {
-  const domains = domainsFor(bank);
-  const hits = [];
-  for (const entry of domainSet) {
-    const clean = entry.toLowerCase().replace(/^\*\./, '');
-    if (domains.some((d) => clean === d || clean.endsWith('.' + d))) hits.push(entry);
-  }
-  return hits.slice(0, 10);
-}
-
-async function fetchFdic(certs) {
-  const filter = certs.map((c) => `CERT:${c}`).join(' OR ');
-  const fields = 'CERT,FED_RSSD,NAME,CITY,STALP,ASSET,DEP,WEBADDR,BKCLASS,REGAGNT,ACTIVE,REPDTE';
-  const url = `https://api.fdic.gov/banks/institutions?filters=${encodeURIComponent(filter)}&fields=${fields}&limit=100`;
-  const data = await fetchJson(url);
-  const byCert = {};
-  for (const row of data.data || []) {
-    const d = row.data || {};
-    byCert[Number(d.CERT)] = {
-      cert: Number(d.CERT),
-      fedRssd: String(d.FED_RSSD || ''),
-      legalName: d.NAME || null,
-      city: d.CITY || null,
-      state: d.STALP || null,
-      assetsThousands: d.ASSET != null ? Number(d.ASSET) : null,
-      depositsThousands: d.DEP != null ? Number(d.DEP) : null,
-      fdicWebaddr: d.WEBADDR || null,
-      charterClass: d.BKCLASS || null,
-      regulator: d.REGAGNT || null,
-      active: d.ACTIVE === 1 || d.ACTIVE === '1',
-      reportDate: d.REPDTE || null
-    };
-  }
-  return { byCert, indexTimestamp: data.meta && data.meta.index ? data.meta.index.createTimestamp : null };
-}
-
 async function main() {
-  const roster = JSON.parse(fs.readFileSync(ROSTER_PATH, 'utf8'));
-  const certs = roster.banks.map((b) => b.cert);
+  const overrides = JSON.parse(fs.readFileSync(OVERRIDES_PATH, 'utf8')).overrides || {};
   const fetchedAt = new Date().toISOString();
   const fetchedDate = fetchedAt.slice(0, 10);
 
-  console.log(`Fetching open feeds for ${certs.length} banks...`);
+  console.log('Fetching ALL active FDIC institutions and open security feeds...');
   const [fdicRes, twofaRes, passkeysRes, dashlaneRes, discloseRes, bountyText] = await Promise.all([
-    fetchFdic(certs),
+    fetchAllActiveFdic(),
     fetchJson(SOURCES.twofaDirectory.feedUrl),
     fetchJson(SOURCES.passkeysDirectory.feedUrl),
     fetchJson(SOURCES.dashlanePasskeys.feedUrl),
@@ -165,21 +191,77 @@ async function main() {
   ]);
 
   const dashlaneSet = new Set((Array.isArray(dashlaneRes) ? dashlaneRes : []).map((d) => String(d).toLowerCase()));
-  const bountyLines = bountyText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const discloseIdx = buildDiscloseIndex(Array.isArray(discloseRes) ? discloseRes : []);
+  const bountyIdx = buildBountyIndex(bountyText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
 
-  const banks = {};
-  for (const bank of roster.banks) {
-    const domains = domainsFor(bank);
-    const twofa = matchDomainObject(twofaRes, domains);
-    const passkeys = matchDomainObject(passkeysRes, domains);
-    const dashlaneMatch = domains.find((d) => dashlaneSet.has(d)) || null;
-    const disclose = matchDisclose(Array.isArray(discloseRes) ? discloseRes : [], bank);
-    const bountyHits = matchBountyDomains(bountyLines, bank);
+  const rosterBanks = [];
+  const feedBanks = {};
+  let skippedNoDomain = 0;
+  let twofaCount = 0;
+  let passkeyCount = 0;
+  let vdpCount = 0;
 
-    banks[String(bank.cert)] = {
-      cert: bank.cert,
-      fdic: fdicRes.byCert[bank.cert] || null,
-      twofaDirectory: twofa ? {
+  for (const d of fdicRes.rows) {
+    const cert = Number(d.CERT);
+    if (!Number.isInteger(cert) || cert <= 0) continue;
+    const ov = overrides[String(cert)] || {};
+    const fdicDomain = cleanDomain(d.WEBADDR);
+    const domain = ov.domain || fdicDomain;
+    if (!domain) {
+      skippedNoDomain++;
+      continue;
+    }
+    const altDomains = [...new Set([...(ov.altDomains || []), ...(fdicDomain && fdicDomain !== domain ? [fdicDomain] : [])])];
+    const type = ov.type || (d.OFFDOM === 0 ? 'online' : 'retail');
+    const brand = ov.brand || String(d.NAME || '').trim();
+
+    const bankEntry = {
+      cert,
+      fedRssd: String(d.FED_RSSD || ''),
+      brand,
+      type,
+      domain,
+      altDomains
+    };
+    rosterBanks.push(bankEntry);
+
+    const doms = domainsFor(bankEntry);
+    const twofa = matchObj(twofaRes, doms);
+    const passkeys = matchObj(passkeysRes, doms);
+    const dashlaneMatch = doms.find((x) => dashlaneSet.has(x)) || null;
+    let disclose = null;
+    for (const x of doms) {
+      if (discloseIdx.has(x)) { disclose = discloseIdx.get(x); break; }
+    }
+    let bountyHits = [];
+    for (const x of doms) {
+      if (bountyIdx.has(x)) { bountyHits = bountyIdx.get(x); break; }
+    }
+
+    if (twofa) twofaCount++;
+    if ((passkeys && ((passkeys.entry.passwordless && passkeys.entry.passwordless !== 'unsupported') || (passkeys.entry.mfa && passkeys.entry.mfa !== 'unsupported'))) || dashlaneMatch) {
+      passkeyCount++;
+    }
+    if (disclose || bountyHits.length) vdpCount++;
+
+    const rec = {
+      fdic: {
+        cert,
+        fedRssd: String(d.FED_RSSD || ''),
+        legalName: d.NAME || null,
+        city: d.CITY || null,
+        state: d.STALP || null,
+        assetsThousands: d.ASSET != null ? Number(d.ASSET) : null,
+        depositsThousands: d.DEP != null ? Number(d.DEP) : null,
+        fdicWebaddr: d.WEBADDR || null,
+        charterClass: d.BKCLASS || null,
+        regulator: d.REGAGNT || null,
+        offices: d.OFFDOM != null ? Number(d.OFFDOM) : null,
+        reportDate: d.REPDTE || null
+      }
+    };
+    if (twofa) {
+      rec.twofaDirectory = {
         matchedDomain: twofa.matchedDomain,
         methods: twofa.entry.methods || [],
         customSoftware: twofa.entry['custom-software'] || [],
@@ -188,8 +270,10 @@ async function main() {
         notes: twofa.entry.notes || null,
         sourceUrl: `https://2fa.directory/us/#${twofa.matchedDomain}`,
         fetchedDate
-      } : null,
-      passkeysDirectory: passkeys ? {
+      };
+    }
+    if (passkeys) {
+      rec.passkeysDirectory = {
         matchedDomain: passkeys.matchedDomain,
         mfa: passkeys.entry.mfa || null,
         passwordless: passkeys.entry.passwordless || null,
@@ -197,44 +281,48 @@ async function main() {
         notes: passkeys.entry.notes || null,
         sourceUrl: 'https://passkeys.2fa.directory/',
         fetchedDate
-      } : null,
-      dashlanePasskeys: dashlaneMatch ? {
+      };
+    }
+    if (dashlaneMatch) {
+      rec.dashlanePasskeys = {
         matchedDomain: dashlaneMatch,
         listed: true,
         sourceUrl: SOURCES.dashlanePasskeys.url,
         fetchedDate
-      } : null,
-      discloseIo: disclose ? {
-        ...disclose,
-        sourceUrl: SOURCES.discloseIo.url,
-        fetchedDate
-      } : null,
-      bountyTargets: bountyHits.length ? {
-        matchedDomains: bountyHits,
-        listed: true,
-        sourceUrl: SOURCES.bountyTargets.url,
-        fetchedDate
-      } : null
-    };
+      };
+    }
+    if (disclose) {
+      rec.discloseIo = { ...disclose, sourceUrl: SOURCES.discloseIo.url, fetchedDate };
+    }
+    if (bountyHits.length) {
+      rec.bountyTargets = { matchedDomains: bountyHits, listed: true, sourceUrl: SOURCES.bountyTargets.url, fetchedDate };
+    }
+    feedBanks[String(cert)] = rec;
   }
 
-  const out = {
+  const uniqueDomains = new Set(rosterBanks.map((b) => b.domain)).size;
+
+  fs.writeFileSync(ROSTER_PATH, JSON.stringify({
+    schemaVersion: '1.0.0',
+    fetchedDate,
+    totalActiveFdic: fdicRes.rows.length,
+    includedCount: rosterBanks.length,
+    skippedNoDomain,
+    uniqueDomains,
+    banks: rosterBanks
+  }) + '\n');
+
+  fs.writeFileSync(FEEDS_PATH, JSON.stringify({
     schemaVersion: '1.0.0',
     fetchedAt,
     fetchedDate,
     fdicIndexTimestamp: fdicRes.indexTimestamp,
     sources: SOURCES,
-    banks
-  };
-  fs.writeFileSync(OUT_PATH, JSON.stringify(out, null, 2) + '\n');
-  console.log(`Wrote ${OUT_PATH}`);
-  for (const bank of roster.banks) {
-    const b = banks[String(bank.cert)];
-    const m = b.twofaDirectory ? b.twofaDirectory.methods.join(',') : 'none';
-    const pk = b.passkeysDirectory ? `pk-dir(${b.passkeysDirectory.passwordless || b.passkeysDirectory.mfa})` : (b.dashlanePasskeys ? 'dashlane' : '-');
-    const vdp = b.discloseIo ? `disclose(${b.discloseIo.offersBounty || 'vdp'})` : (b.bountyTargets ? 'bounty-targets' : '-');
-    console.log(`  ${String(bank.cert).padEnd(6)} ${bank.brand.padEnd(28)} 2FA:[${m}] PK:[${pk}] VDP:[${vdp}]`);
-  }
+    banks: feedBanks
+  }) + '\n');
+
+  console.log(`Active FDIC banks: ${fdicRes.rows.length} | Included (with website): ${rosterBanks.length} (${uniqueDomains} unique domains, ${skippedNoDomain} without website)`);
+  console.log(`Open-feed matches: 2FA Directory=${twofaCount}, Passkeys=${passkeyCount}, VDP/Bounty=${vdpCount}`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

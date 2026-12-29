@@ -1,6 +1,10 @@
 #!/usr/bin/env node
-// Deterministic build pipeline: merges data/roster.json, data/feeds.json, data/passive-scans.json, and data/policies.json,
-// enforces strict evidence-citation rules on data/policies.json, runs lib/scoring.js, and writes data/index.json.
+// Deterministic build pipeline for all active FDIC-insured U.S. banks (~4,100+ institutions).
+// Merges data/roster.json, data/feeds.json, data/passive-scans.json, and data/policies.json,
+// validates strict Tier 2/3 policy citations, runs lib/scoring.js, and writes:
+//   - data/index.json: compact summary table + national stats + rubric metadata (fast initial load)
+//   - data/shards/00.json .. data/shards/63.json: 64 deterministic detail shards (cert % 64) with full
+//     6-area evidence checks, raw DNS/TLS observations, verbatim quotes, and gap summaries.
 // Never uses AI to score or fill in missing policies. Zero npm dependencies (Node 22+).
 'use strict';
 const fs = require('fs');
@@ -8,6 +12,19 @@ const path = require('path');
 const { RUBRIC_VERSION, AREAS, scoreBank } = require('../lib/scoring');
 
 const ROOT = path.join(__dirname, '..');
+const SHARD_COUNT = 64;
+
+function shardId(cert) {
+  return String(cert % SHARD_COUNT).padStart(2, '0');
+}
+
+function sizeTierOf(assetsBillions) {
+  if (assetsBillions == null) return 'community';
+  if (assetsBillions >= 100) return 'mega';
+  if (assetsBillions >= 10) return 'large';
+  if (assetsBillions >= 1) return 'midsize';
+  return 'community';
+}
 
 function validatePolicies(policies) {
   const errors = [];
@@ -24,7 +41,45 @@ function validatePolicies(policies) {
   return errors;
 }
 
-function buildIndex() {
+function toSummary(full) {
+  return {
+    cert: full.cert,
+    fedRssd: full.fedRssd,
+    brand: full.brand,
+    legalName: full.legalName,
+    type: full.type,
+    sizeTier: sizeTierOf(full.assetsBillions),
+    domain: full.domain,
+    city: full.city,
+    state: full.state,
+    regulator: full.regulator,
+    assetsBillions: full.assetsBillions,
+    score: full.score,
+    uncappedScore: full.uncappedScore,
+    publicHygieneScore: full.publicHygieneScore,
+    coveragePct: full.coveragePct,
+    bestFactor: full.bestFactor,
+    bestFactorShort: full.bestFactorShort,
+    strictestEnforceablePolicy: full.strictestEnforceablePolicy,
+    strictestEnforceableStatus: full.strictestEnforceableStatus,
+    caps: full.capsApplied.map((c) => c.id),
+    capLabel: full.capsApplied.length ? full.capsApplied[0].label : null,
+    areaScores: {
+      login: full.areas.login.score,
+      recovery: full.areas.recovery.score,
+      email: full.areas.email.score,
+      web: full.areas.web.score,
+      openBanking: full.areas.openBanking.score,
+      disclosure: full.areas.disclosure.score
+    },
+    dmarcReject: full.areas.email.checks[0].points >= 8,
+    tls13: full.areas.web.checks[0].points === 4,
+    postQuantum: full.areas.web.checks[1].points === 2,
+    validSecTxt: full.areas.disclosure.checks[0].points === 3
+  };
+}
+
+function buildAll() {
   const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/roster.json'), 'utf8'));
   const feeds = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/feeds.json'), 'utf8'));
   const scans = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/passive-scans.json'), 'utf8'));
@@ -35,44 +90,73 @@ function buildIndex() {
     throw new Error('Policy citation validation failed:\n  ' + policyErrors.join('\n  '));
   }
 
-  const scoredBanks = roster.banks.map((bank) => {
+  const scanByDomain = scans.domains || {};
+  const scanByCert = scans.banks || {};
+
+  const fullBanks = roster.banks.map((bank) => {
     const key = String(bank.cert);
-    return scoreBank({
+    const scan = scanByDomain[bank.domain] || scanByCert[key] || {};
+    const full = scoreBank({
       bank,
       feeds: (feeds.banks && feeds.banks[key]) || {},
-      scan: (scans.banks && scans.banks[key]) || {},
+      scan,
       policy: (policies.banks && policies.banks[key]) || {}
     });
+    full.sizeTier = sizeTierOf(full.assetsBillions);
+    return full;
   });
 
-  // Sort deterministically: highest score, then highest public hygiene score, then largest assets, then brand name
-  scoredBanks.sort((a, b) =>
+  // Deterministic ordering: highest overall score, then highest public hygiene, then largest assets, then brand, then CERT
+  fullBanks.sort((a, b) =>
     (b.score - a.score) ||
     (b.publicHygieneScore - a.publicHygieneScore) ||
     ((b.assetsBillions || 0) - (a.assetsBillions || 0)) ||
-    a.brand.localeCompare(b.brand)
+    a.brand.localeCompare(b.brand) ||
+    (a.cert - b.cert)
   );
 
-  const count = scoredBanks.length;
+  const summaries = fullBanks.map(toSummary);
+
+  const stateCounts = {};
+  for (const b of summaries) {
+    if (b.state) stateCounts[b.state] = (stateCounts[b.state] || 0) + 1;
+  }
+
+  const count = summaries.length;
   const stats = {
     bankCount: count,
-    retailCount: scoredBanks.filter((b) => b.type === 'retail').length,
-    onlineCount: scoredBanks.filter((b) => b.type === 'online').length,
-    phishingResistantCount: scoredBanks.filter((b) => b.bestFactor === 'phishing-resistant').length,
-    weakFallbackConfirmedCount: scoredBanks.filter((b) => b.capsApplied.some((c) => c.id === 'weak-fallback-cap')).length,
-    smsOnlyCount: scoredBanks.filter((b) => b.bestFactor === 'sms-voice-email').length,
-    dmarcRejectCount: scoredBanks.filter((b) => b.areas.email.checks[0].points >= 8).length,
-    tls13Count: scoredBanks.filter((b) => b.areas.web.checks[0].points === 4).length,
-    postQuantumTlsCount: scoredBanks.filter((b) => b.areas.web.checks[1].points === 2).length,
-    validSecurityTxtCount: scoredBanks.filter((b) => b.areas.disclosure.checks[0].points === 3).length,
-    avgScore: count ? Math.round(scoredBanks.reduce((s, b) => s + b.score, 0) / count) : 0,
-    avgPublicHygiene: count ? Math.round(scoredBanks.reduce((s, b) => s + b.publicHygieneScore, 0) / count) : 0,
-    avgCoveragePct: count ? Math.round(scoredBanks.reduce((s, b) => s + b.coveragePct, 0) / count) : 0
+    totalActiveFdic: roster.totalActiveFdic || count,
+    skippedNoDomain: roster.skippedNoDomain || 0,
+    uniqueDomains: roster.uniqueDomains || new Set(summaries.map((b) => b.domain)).size,
+    retailCount: summaries.filter((b) => b.type === 'retail').length,
+    onlineCount: summaries.filter((b) => b.type === 'online').length,
+    megaCount: summaries.filter((b) => b.sizeTier === 'mega').length,
+    largeCount: summaries.filter((b) => b.sizeTier === 'large').length,
+    midsizeCount: summaries.filter((b) => b.sizeTier === 'midsize').length,
+    communityCount: summaries.filter((b) => b.sizeTier === 'community').length,
+    phishingResistantCount: summaries.filter((b) => b.bestFactor === 'phishing-resistant').length,
+    appOrTokenCount: summaries.filter((b) => b.bestFactor === 'app-or-token').length,
+    smsOnlyCount: summaries.filter((b) => b.bestFactor === 'sms-voice-email').length,
+    weakFallbackConfirmedCount: summaries.filter((b) => b.caps.includes('weak-fallback-cap')).length,
+    dmarcRejectCount: summaries.filter((b) => b.dmarcReject).length,
+    tls13Count: summaries.filter((b) => b.tls13).length,
+    postQuantumTlsCount: summaries.filter((b) => b.postQuantum).length,
+    validSecurityTxtCount: summaries.filter((b) => b.validSecTxt).length,
+    avgScore: count ? Math.round(summaries.reduce((s, b) => s + b.score, 0) / count) : 0,
+    avgPublicHygiene: count ? Math.round(summaries.reduce((s, b) => s + b.publicHygieneScore, 0) / count) : 0,
+    avgCoveragePct: count ? Math.round(summaries.reduce((s, b) => s + b.coveragePct, 0) / count) : 0
   };
 
-  return {
-    schemaVersion: '1.0.0',
+  const shards = {};
+  for (let i = 0; i < SHARD_COUNT; i++) shards[String(i).padStart(2, '0')] = {};
+  for (const full of fullBanks) {
+    shards[shardId(full.cert)][String(full.cert)] = full;
+  }
+
+  const index = {
+    schemaVersion: '2.0.0',
     rubricVersion: RUBRIC_VERSION,
+    shardCount: SHARD_COUNT,
     builtDate: scans.scannedDate || feeds.fetchedDate || new Date().toISOString().slice(0, 10),
     scannedDate: scans.scannedDate,
     feedsFetchedDate: feeds.fetchedDate,
@@ -80,23 +164,43 @@ function buildIndex() {
     fdicIndexTimestamp: feeds.fdicIndexTimestamp || null,
     sources: feeds.sources,
     areas: AREAS,
+    states: Object.keys(stateCounts).sort().map((code) => ({ code, count: stateCounts[code] })),
     stats,
-    banks: scoredBanks
+    banks: summaries
   };
+
+  return { index, shards };
 }
 
 if (require.main === module) {
-  const index = buildIndex();
+  const { index, shards } = buildAll();
+  const args = process.argv.slice(2);
+  const idxFlag = args.indexOf('--shards-out');
+  const shardsDir = idxFlag >= 0 && args[idxFlag + 1]
+    ? path.resolve(args[idxFlag + 1])
+    : path.join(ROOT, 'data/shards');
+  const shardsOnly = args.includes('--shards-only');
   const outPath = path.join(ROOT, 'data/index.json');
-  fs.writeFileSync(outPath, JSON.stringify(index, null, 2) + '\n');
-  console.log(`Built ${outPath} (${index.stats.bankCount} banks, avg score ${index.stats.avgScore}/100, avg public hygiene ${index.stats.avgPublicHygiene}%)`);
-  for (const b of index.banks) {
-    const cap = b.capsApplied.length ? ` [${b.capsApplied.map((c) => c.id).join(',')}]` : '';
-    console.log(
-      `  ${String(b.score).padStart(3)}/100 (pub ${String(b.publicHygieneScore).padStart(3)}%, cov ${String(b.coveragePct).padStart(2)}%) ` +
-      `${b.brand.padEnd(28)} ${b.bestFactorShort.padEnd(24)} | ${b.strictestEnforceablePolicy}${cap}`
-    );
+
+  fs.rmSync(shardsDir, { recursive: true, force: true });
+  fs.mkdirSync(shardsDir, { recursive: true });
+
+  if (!shardsOnly) fs.writeFileSync(outPath, JSON.stringify(index) + '\n');
+  for (const [id, obj] of Object.entries(shards)) {
+    fs.writeFileSync(path.join(shardsDir, `${id}.json`), JSON.stringify(obj) + '\n');
+  }
+
+  const s = index.stats;
+  if (!shardsOnly) {
+    const idxMb = (fs.statSync(outPath).size / (1024 * 1024)).toFixed(2);
+    console.log(`Built ${outPath} (${idxMb} MB) + ${SHARD_COUNT} detail shards in ${path.relative(ROOT, shardsDir)}/`);
+    console.log(`  Banks: ${s.bankCount} (${s.megaCount} mega, ${s.largeCount} large, ${s.midsizeCount} midsize, ${s.communityCount} community)`);
+    console.log(`  Avg Score: ${s.avgScore}/100 | Avg Public Hygiene: ${s.avgPublicHygiene}% | Avg Coverage: ${s.avgCoveragePct}%`);
+    console.log(`  DMARC p=reject: ${s.dmarcRejectCount}/${s.bankCount} | TLS 1.3: ${s.tls13Count}/${s.bankCount} | PQ ML-KEM: ${s.postQuantumTlsCount}/${s.bankCount} | Valid security.txt: ${s.validSecurityTxtCount}/${s.bankCount}`);
+    console.log(`  Passkeys/Security Key: ${s.phishingResistantCount} | App/Token: ${s.appOrTokenCount} | SMS-only: ${s.smsOnlyCount}`);
+  } else {
+    console.log(`Built ${SHARD_COUNT} detail shards in ${path.relative(ROOT, shardsDir)}/ (${s.bankCount} banks)`);
   }
 }
 
-module.exports = { buildIndex, validatePolicies };
+module.exports = { buildAll, validatePolicies, shardId, sizeTierOf, SHARD_COUNT };

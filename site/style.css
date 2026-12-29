@@ -171,11 +171,38 @@ h3 {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  flex: 1 1 170px;
+  flex: 1 1 150px;
 }
 
 .controls label.ctrl-search {
-  flex: 2 1 230px;
+  flex: 2 1 220px;
+}
+
+.pager-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 0;
+}
+
+.pager-bar p {
+  margin: 0;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pager button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 select, input, button {

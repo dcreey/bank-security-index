@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>U.S. Bank Cybersecurity Readiness Index — Useful AI Lab</title>
-  <meta name="description" content="Compare how well U.S. banks protect your account from takeover, beyond simple passkey and 2FA checkboxes. Free, open-source, strictly passive public scans and cited policies.">
+  <meta name="description" content="Compare how well U.S. banks protect your account from takeover, beyond simple passkey and 2FA checkboxes. Covers over 4,100 active FDIC-insured U.S. banks using strictly passive public scans and cited policies.">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -24,12 +24,12 @@
     <header class="hero">
       <h1>How well does my bank actually protect my account from takeover?</h1>
       <p class="lede">
-        Compare major U.S. retail and online banks beyond simple passkey and 2FA checkboxes—showing each bank’s
+        Compare active FDIC-insured U.S. banks nationwide beyond simple passkey and 2FA checkboxes—showing each bank’s
         <strong>best login factor</strong> beside its <strong>strictest enforceable policy</strong>, plus passive
         email, web, encryption, and vulnerability-disclosure checks.
       </p>
       <p class="scope-note">
-        <strong>Scope:</strong> Measures observable customer-facing account-takeover protections and public technical hygiene—not a bank’s internal security team, fraud reimbursement history, or financial safety. Unknown behind-the-login policies stay blank rather than guessed.
+        <strong>Scope:</strong> Measures observable customer-facing account-takeover protections and public technical hygiene across all active FDIC-insured U.S. banks with a public website—not a bank’s internal security team, fraud reimbursement history, or financial safety. Unknown behind-the-login policies stay blank rather than guessed.
       </p>
     </header>
 
@@ -41,13 +41,29 @@
 
       <div class="controls" aria-label="Filter and sort banks">
         <label class="ctrl-search">
-          Search bank, domain, or FDIC CERT
-          <input id="qInput" type="search" placeholder="e.g., Chase, Ally, 628, sofi.com" autocomplete="off">
+          Search bank, city, domain, or FDIC CERT
+          <input id="qInput" type="search" placeholder="e.g., Chase, Ally, Austin, 628, sofi.com" autocomplete="off">
+        </label>
+        <label>
+          State
+          <select id="stateSelect">
+            <option value="all">All states</option>
+          </select>
+        </label>
+        <label>
+          Bank size
+          <select id="sizeSelect">
+            <option value="all">All sizes</option>
+            <option value="mega">Mega ($100B+ assets)</option>
+            <option value="large">Large ($10B–$100B)</option>
+            <option value="midsize">Midsize ($1B–$10B)</option>
+            <option value="community">Community (&lt;$1B)</option>
+          </select>
         </label>
         <label>
           Bank type
           <select id="typeSelect">
-            <option value="all">All banks</option>
+            <option value="all">All types</option>
             <option value="retail">Retail / branch banks</option>
             <option value="online">Online-only / direct banks</option>
           </select>
@@ -67,17 +83,20 @@
           <select id="sortSelect">
             <option value="score">Overall Score (0–100)</option>
             <option value="public">Public Hygiene Score (Tier 1 %)</option>
+            <option value="assets">Bank Assets (largest first)</option>
             <option value="login">Login &amp; MFA Score</option>
             <option value="email">Email Anti-Phishing Score</option>
             <option value="web">Web &amp; TLS Score</option>
-            <option value="assets">Bank Assets (largest first)</option>
             <option value="name">Bank Name (A–Z)</option>
           </select>
         </label>
         <button id="resetBtn" type="button" class="ghost">Reset</button>
       </div>
 
-      <p id="resultMeta" class="note"></p>
+      <div class="pager-bar">
+        <p id="resultMeta" class="note"></p>
+        <div id="pagerTop" class="pager" aria-label="Table pagination"></div>
+      </div>
 
       <div class="scroll-x">
         <table class="banks-table" aria-label="U.S. bank cybersecurity readiness scores">
@@ -93,14 +112,19 @@
             </tr>
           </thead>
           <tbody id="banksBody">
-            <tr><td colspan="7" class="muted">Loading bank index data…</td></tr>
+            <tr><td colspan="7" class="muted">Loading U.S. bank index data…</td></tr>
           </tbody>
         </table>
       </div>
 
+      <div class="pager-bar">
+        <span class="note">Showing up to 50 banks per page. Use Search, State, or Size filters to narrow the full nationwide list.</span>
+        <div id="pagerBottom" class="pager" aria-label="Table pagination bottom"></div>
+      </div>
+
       <section class="ai-section" aria-label="Take this view to an AI chat">
         <h2>Ask an AI about these banks</h2>
-        <p class="note">Copy the current filtered comparison with its sources, evidence tiers, and dates into your own AI chat. This site sends nothing anywhere.</p>
+        <p class="note">Copy the current filtered comparison (top rows, capped to fit AI chats) with its sources, evidence tiers, and dates into your own AI chat. This site sends nothing anywhere.</p>
         <div id="indexAiCopy"></div>
       </section>
     </section>
@@ -138,7 +162,7 @@
       <div class="tier-grid">
         <div class="card">
           <p><span class="tier tier1">Tier 1 · Passive Scan</span></p>
-          <p>Strictly passive, reproducible public technical checks: DNS (SPF, DMARC, BIMI, MTA-STS, CAA, DNSSEC), TLS 1.3 &amp; post-quantum key exchange, public homepage HTTPS redirect &amp; headers, and RFC <code>/.well-known/</code> files. Never probes login forms or private portals.</p>
+          <p>Strictly passive, reproducible public technical checks across every active FDIC-insured bank with a website: DNS (SPF, DMARC, BIMI, MTA-STS, CAA, DNSSEC), TLS 1.3 &amp; post-quantum key exchange (<code>X25519MLKEM768</code>), public homepage HTTPS redirect &amp; headers, and RFC <code>/.well-known/</code> files. Never probes login forms or private portals.</p>
         </div>
         <div class="card">
           <p><span class="tier tier2">Tier 2 · Cited Policy / Open Feed</span></p>
@@ -154,8 +178,8 @@
       <div id="sourcesList"></div>
       <p class="note">
         Download open JSON snapshots directly:
-        <a href="/data/index.json"><code>/data/index.json</code></a> ·
-        <a href="/data/passive-scans.json"><code>/data/passive-scans.json</code></a>
+        <a href="/data/index.json"><code>/data/index.json</code></a> (summary across all active FDIC banks) ·
+        <a href="/data/passive-scans.json"><code>/data/passive-scans.json</code></a> (raw passive DNS/TLS/HTTP/<code>.well-known</code> records)
       </p>
     </section>
 
@@ -172,7 +196,7 @@
         </div>
         <div class="card">
           <h3>For Account Holders (Tier 3 Report)</h3>
-          <p>Help verify behind-the-login controls: can you turn off SMS fallback after enrolling a passkey? Can you disable security questions or set a wire/Zelle lockdown? Follow our template and <strong>redact all personal and account information</strong> before sharing.</p>
+          <p>Help verify behind-the-login controls at any of the 4,100+ U.S. banks: can you turn off SMS fallback after enrolling a passkey? Can you disable security questions or set a wire/Zelle lockdown? Follow our template and <strong>redact all personal and account information</strong> before sharing.</p>
           <p><a class="btn" href="https://github.com/dcreey/bank-security-index/issues/new?template=customer-report.yml" target="_blank" rel="noopener noreferrer">Submit a redacted customer report ↗</a></p>
         </div>
       </div>

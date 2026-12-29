@@ -12,7 +12,7 @@ Part of the [Useful AI Lab](https://usefulailab.org/projects/bank-security-index
 
 Most security trackers treat bank login protection as a binary checkbox (e.g., "supports passkeys"). In practice, an account is only as strong as its **weakest path in**: strong login methods mean far less if an attacker can fall back to SMS codes, guessable recovery questions, or unguarded outbound transfers.
 
-This index scores major U.S. retail and online-only banks (tracked by official **FDIC CERT** and **Federal Reserve RSSD IDs**) from **0 to 100** across six standards-backed areas:
+This index scores **all active FDIC-insured U.S. banks with a public website** (~4,100+ institutions nationwide, tracked by official **FDIC CERT** and **Federal Reserve RSSD IDs**) from **0 to 100** across six standards-backed areas:
 
 | Area | Max Points | Standards |
 | --- | ---: | --- |

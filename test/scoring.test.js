@@ -9,7 +9,7 @@ const parsers = require('../lib/parsers');
 const scoring = require('../lib/scoring');
 const AiCopy = require('../lib/ai-copy');
 const UrlState = require('../lib/url-state');
-const { buildIndex, validatePolicies } = require('../tools/build-data');
+const { buildAll, validatePolicies, shardId, SHARD_COUNT } = require('../tools/build-data');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -242,17 +242,26 @@ test('validatePolicies rejects uncited non-null claims', () => {
   assert.ok(errs.length >= 2);
 });
 
-test('Committed data/index.json is reproducible, valid, and has FDIC CERT + Fed RSSD for every bank', () => {
+test('Committed data/index.json and 64 detail shards are reproducible, valid, and cover all active FDIC banks', () => {
   const committed = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/index.json'), 'utf8'));
-  const rebuilt = buildIndex();
+  const { index: rebuilt, shards } = buildAll();
   assert.deepEqual(committed, rebuilt);
-  assert.ok(committed.banks.length >= 20 && committed.banks.length <= 35);
+  assert.ok(committed.banks.length >= 3000, `expected nationwide coverage (>=3000 banks), got ${committed.banks.length}`);
+  assert.equal(committed.shardCount, SHARD_COUNT);
   for (const b of committed.banks) {
     assert.ok(Number.isInteger(b.cert) && b.cert > 0, `valid FDIC cert for ${b.brand}`);
     assert.ok(typeof b.fedRssd === 'string' && b.fedRssd.length > 0, `valid Fed RSSD for ${b.brand}`);
     assert.ok(b.score >= 0 && b.score <= 100);
     assert.ok(b.publicHygieneScore >= 0 && b.publicHygieneScore <= 100);
     assert.ok(b.coveragePct >= 0 && b.coveragePct <= 100);
+  }
+  // Verify deterministic shards contain complete 6-area breakdowns for key institutions
+  assert.equal(Object.keys(shards).length, SHARD_COUNT);
+  for (const cert of [628, 3510, 26881]) {
+    const sk = shardId(cert);
+    const full = shards[sk][String(cert)];
+    assert.ok(full && full.cert === cert, `shard ${sk} contains CERT ${cert}`);
+    assert.equal(Object.keys(full.areas).length, 6);
   }
 });
 
