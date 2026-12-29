@@ -1,0 +1,33 @@
+// Writes sitemap.xml: main index, methodology, contribute views, and each bank's detail view (lab rule 23).
+// Run by build.sh: node tools/build-sitemap.js <output file>.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const SITE = 'https://bank-security.usefulailab.org';
+
+function build() {
+  const idx = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/index.json'), 'utf8'));
+  const d = idx.builtDate || new Date().toISOString().slice(0, 10);
+  const urls = [
+    `${SITE}/`,
+    `${SITE}/?tab=methodology`,
+    `${SITE}/?tab=contribute`,
+    ...idx.banks.map((b) => `${SITE}/?bank=${b.cert}`)
+  ];
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    urls.map((u) => `  <url><loc>${u}</loc><lastmod>${d}</lastmod></url>\n`).join('') +
+    '</urlset>\n'
+  );
+}
+
+if (require.main === module) {
+  const out = process.argv[2];
+  if (!out) throw new Error('usage: node tools/build-sitemap.js <output file>');
+  fs.writeFileSync(out, build());
+}
+
+module.exports = { build, SITE };

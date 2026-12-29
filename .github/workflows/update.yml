@@ -1,0 +1,47 @@
+# Weekly passive refresh (free GitHub Actions minutes, no paid services):
+# Fetches official FDIC BankFind metadata and license-clean open datasets (2FA Directory, Passkeys Directory,
+# Dashlane passkeys-resources, disclose.io, bounty-targets-data), runs strictly passive public DNS/TLS/HTTP/.well-known
+# scans (never probing login forms or private portals), rebuilds data/index.json, runs unit tests, and opens a PR.
+name: Weekly passive refresh
+on:
+  schedule:
+    - cron: '29 9 * * 1'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Fetch open feeds, run strictly passive scans, and rebuild scored index
+        run: |
+          npm run fetch
+          npm run scan
+          npm run build-data
+          npm test
+      - name: Propose a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- data/; then echo "No changes"; exit 0; fi
+          branch="data/$(date -u +%Y-%m-%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add data/
+          git commit -m "Weekly passive refresh $(date -u +%Y-%m-%d)"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
+          gh pr create --title "Weekly passive refresh $(date -u +%Y-%m-%d)" --body "Automated weekly refresh of FDIC BankFind metadata, license-clean open feeds (2FA Directory, Passkeys Directory, Dashlane passkeys-resources, disclose.io, bounty-targets-data), and strictly passive public DNS/TLS/HTTPS/.well-known scans. Review changes and verify sample diffs before merging."

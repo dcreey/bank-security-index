@@ -1,0 +1,19 @@
+{
+  "name": "bank-security-index",
+  "private": true,
+  "description": "Compare how well U.S. banks protect your account from takeover, beyond simple passkey and 2FA checkboxes.",
+  "license": "MIT",
+  "scripts": {
+    "fetch": "node tools/fetch-feeds.js",
+    "scan": "node tools/passive-scan.js",
+    "build-data": "node tools/build-data.js",
+    "build": "sh build.sh",
+    "test": "node --test test/*.test.js",
+    "test:smoke": "node test/e2e.mjs --smoke",
+    "test:e2e": "node test/e2e.mjs",
+    "check": "for f in tools/*.js lib/*.js site/*.js test/*.js test/*.mjs; do node --check \"$f\" || exit 1; done"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

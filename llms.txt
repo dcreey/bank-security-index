@@ -1,0 +1,30 @@
+# U.S. Bank Cybersecurity Readiness Index
+
+> Compare how well U.S. banks protect your account from takeover, beyond simple passkey and 2FA checkboxes. Scores major U.S. retail and online-only banks from 0 to 100 on observable account-protection hygiene across six standards-backed areas, using strictly passive public scans, verbatim-quoted public policies, and reviewer-checked customer reports.
+
+U.S. Bank Cybersecurity Readiness Index is part of the [Useful AI Lab](https://usefulailab.org): free and open source, no ads or tracking, and it publishes checked, sourced data instead of relying on AI to look things up. Anything a person types or selects stays in their browser. Its page on the lab's site: https://usefulailab.org/projects/bank-security-index. Source: https://github.com/dcreey/bank-security-index
+
+## Pages
+
+- [Bank Security Index](https://bank-security.usefulailab.org/): sortable comparison of U.S. banks showing overall score, public-hygiene coverage, best login factor beside strictest enforceable policy, weakest-link caps, and full evidence records. Query parameters: `?q=<search>&sort=<score|public|login|email|web|assets|name>&type=<all|retail|online>&factor=<all|phishing-resistant|app|sms>&bank=<fdic-cert>&tab=<index|methodology|contribute>`
+
+## Data
+
+- [index.json](https://bank-security.usefulailab.org/data/index.json): scored dataset of major U.S. banks keyed by official FDIC CERT and Federal Reserve RSSD ID, with per-area breakdowns, weakest-link caps, plain-English gap summaries, and tiered evidence records. Sources: FDIC BankFind Suite (public domain), 2FA Directory (CC-BY-4.0), Passkeys Directory (CC-BY-4.0), Dashlane passkeys-resources (MIT), disclose.io (CC0-1.0), bounty-targets-data (MIT), strictly passive DNS/TLS/HTTP/`/.well-known/` scans, and verbatim-quoted public policies. Updated weekly by scheduled GitHub Actions pull requests reviewed by a person.
+- [passive-scans.json](https://bank-security.usefulailab.org/data/passive-scans.json): raw strictly passive public scan observations (SPF, DMARC, BIMI, MTA-STS, CAA, DNSSEC, HTTPS redirect, HSTS, TLS protocol/key exchange, security headers, `/.well-known/security.txt`, `/.well-known/change-password`).
+
+## Using it with an AI
+
+Every view (the full leaderboard and each individual bank report) has a "Copy for AI" button and Ask Claude / ChatGPT / Grok / Perplexity links, which carry what's on screen with its sources, evidence tiers, and dates. Links to a view keep the search, filter, sort, and selected bank in the URL, so a link brings back the same view.
+
+## Keep in mind
+
+- This index measures observable customer-facing account-takeover protections and public technical hygiene—not a bank's internal security operations, fraud reimbursement outcomes, or financial safety and soundness.
+- Unknown behind-the-login policies (such as whether SMS fallback can be disabled or transfer lockdowns configured) are left blank (`null`) rather than guessed. A bank's total score reflects verified protections; its coverage percentage shows how much of the rubric has verified evidence.
+- Not financial, legal, or security consulting advice. Banks and account holders can submit documented corrections or verified reports via GitHub issues.
+
+## The lab
+
+- [Useful AI Lab](https://usefulailab.org): every project, its principles and costs
+- [Principles](https://usefulailab.org/principles)
+- [All lab sites, for AI tools](https://usefulailab.org/llms.txt)

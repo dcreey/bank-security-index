@@ -1,0 +1,1279 @@
+{
+  "schemaVersion": "1.0.0",
+  "fetchedAt": "2026-12-29T15:20:41.756Z",
+  "fetchedDate": "2026-12-29",
+  "fdicIndexTimestamp": "2026-12-25T13:03:35Z",
+  "sources": {
+    "fdic": {
+      "name": "FDIC BankFind Suite API",
+      "license": "Public Domain (U.S. Government)",
+      "url": "https://banks.data.fdic.gov"
+    },
+    "twofaDirectory": {
+      "name": "2FA Directory (API v4)",
+      "license": "CC-BY-4.0",
+      "url": "https://2fa.directory",
+      "feedUrl": "https://api.2fa.directory/v4/all.json"
+    },
+    "passkeysDirectory": {
+      "name": "Passkeys Directory (2FA Directory API v1)",
+      "license": "CC-BY-4.0",
+      "url": "https://passkeys.2fa.directory",
+      "feedUrl": "https://passkeys-api.2fa.directory/v1/all.json"
+    },
+    "dashlanePasskeys": {
+      "name": "Dashlane Passkeys Resources",
+      "license": "MIT",
+      "url": "https://github.com/Dashlane/passkeys-resources",
+      "feedUrl": "https://raw.githubusercontent.com/Dashlane/passkeys-resources/main/resources/compatible-domains.json"
+    },
+    "discloseIo": {
+      "name": "disclose.io DIODB",
+      "license": "CC0-1.0",
+      "url": "https://disclose.io",
+      "feedUrl": "https://raw.githubusercontent.com/disclose/diodb/master/program-list.json"
+    },
+    "bountyTargets": {
+      "name": "bounty-targets-data",
+      "license": "MIT",
+      "url": "https://github.com/arkadiyt/bounty-targets-data",
+      "feedUrl": "https://raw.githubusercontent.com/arkadiyt/bounty-targets-data/main/data/domains.txt"
+    }
+  },
+  "banks": {
+    "588": {
+      "cert": 588,
+      "fdic": {
+        "cert": 588,
+        "fedRssd": "501105",
+        "legalName": "Manufacturers and Traders Trust Company",
+        "city": "Buffalo",
+        "state": "NY",
+        "assetsThousands": 219988000,
+        "depositsThousands": 171386000,
+        "fdicWebaddr": "www.mtb.com",
+        "charterClass": "SM",
+        "regulator": "FED",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "mtb.com",
+        "methods": [
+          "sms",
+          "email",
+          "custom-software"
+        ],
+        "customSoftware": [
+          "M&T Mobile app"
+        ],
+        "customHardware": [],
+        "documentation": "https://www.mtb.com/help-center/banking-security/online-mobile-banking-security",
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#mtb.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": null
+    },
+    "628": {
+      "cert": 628,
+      "fdic": {
+        "cert": 628,
+        "fedRssd": "852218",
+        "legalName": "JPMorgan Chase Bank, National Association",
+        "city": "Columbus",
+        "state": "OH",
+        "assetsThousands": 4174631000,
+        "depositsThousands": 2901316000,
+        "fdicWebaddr": "www.jpmorganchase.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "chase.com",
+        "methods": [
+          "sms",
+          "call",
+          "custom-software",
+          "custom-hardware"
+        ],
+        "customSoftware": [
+          "Chase app"
+        ],
+        "customHardware": [
+          "RSA SecurID"
+        ],
+        "documentation": "https://2fa.directory/notes/chase/",
+        "notes": "Hardware tokens can be obtained through Chase support for high-risk accounts",
+        "sourceUrl": "https://2fa.directory/us/#chase.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": {
+        "matchedDomain": "chase.com",
+        "mfa": null,
+        "passwordless": "allowed",
+        "documentation": "https://www.chase.com/digital/resources/privacy-security/security/how-you-can-protect",
+        "notes": "Passkeys only work on the web.",
+        "sourceUrl": "https://passkeys.2fa.directory/",
+        "fetchedDate": "2026-12-29"
+      },
+      "dashlanePasskeys": null,
+      "discloseIo": {
+        "programName": "Chase",
+        "policyUrl": "https://responsibledisclosure.jpmorganchase.com/hc/en-us",
+        "contactUrl": "https://responsibledisclosure.jpmorganchase.com/hc/en-us/requests/new",
+        "contactEmail": null,
+        "offersBounty": "no",
+        "safeHarbor": "none",
+        "securitytxtUrl": null,
+        "policyUrlStatus": "alive",
+        "sourceUrl": "https://disclose.io",
+        "fetchedDate": "2026-12-29"
+      },
+      "bountyTargets": null
+    },
+    "3510": {
+      "cert": 3510,
+      "fdic": {
+        "cert": 3510,
+        "fedRssd": "480228",
+        "legalName": "Bank of America, National Association",
+        "city": "Charlotte",
+        "state": "NC",
+        "assetsThousands": 2657391000,
+        "depositsThousands": 2127248000,
+        "fdicWebaddr": "www.bankofamerica.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "bankofamerica.com",
+        "methods": [
+          "sms",
+          "email",
+          "u2f"
+        ],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": "https://www.bankofamerica.com/security-center/online-banking/",
+        "notes": "Mobile apps only use SMS 2FA",
+        "sourceUrl": "https://2fa.directory/us/#bankofamerica.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": {
+        "matchedDomain": "bankofamerica.com",
+        "mfa": null,
+        "passwordless": null,
+        "documentation": null,
+        "notes": null,
+        "sourceUrl": "https://passkeys.2fa.directory/",
+        "fetchedDate": "2026-12-29"
+      },
+      "dashlanePasskeys": null,
+      "discloseIo": {
+        "programName": "Bank of America",
+        "policyUrl": "https://www.bankofamerica.com/security-center/report-suspicious-communications/",
+        "contactUrl": null,
+        "contactEmail": "security@bankofamerica.com",
+        "offersBounty": "no",
+        "safeHarbor": "none",
+        "securitytxtUrl": null,
+        "policyUrlStatus": "alive",
+        "sourceUrl": "https://disclose.io",
+        "fetchedDate": "2026-12-29"
+      },
+      "bountyTargets": {
+        "matchedDomains": [
+          "abwebpay-mbod-qa.bankofamerica.com",
+          "abwebpay-mbod.bankofamerica.com",
+          "billpay-bit.bankofamerica.com",
+          "billpay-ui.bankofamerica.com",
+          "sso-fi.bankofamerica.com",
+          "transfers.bankofamerica.com",
+          "qaceft.transfers.bankofamerica.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "3511": {
+      "cert": 3511,
+      "fdic": {
+        "cert": 3511,
+        "fedRssd": "451965",
+        "legalName": "Wells Fargo Bank, National Association",
+        "city": "Sioux Falls",
+        "state": "SD",
+        "assetsThousands": 1914653000,
+        "depositsThousands": 1570107000,
+        "fdicWebaddr": "www.wellsfargo.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "wellsfargo.com",
+        "methods": [
+          "sms",
+          "call",
+          "custom-hardware",
+          "custom-software"
+        ],
+        "customSoftware": [
+          "Wells Fargo App"
+        ],
+        "customHardware": [
+          "RSA SecurID Device"
+        ],
+        "documentation": "https://www.wellsfargo.com/privacy-security/advanced-access",
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#wellsfargo.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": {
+        "matchedDomain": "wellsfargo.com",
+        "mfa": null,
+        "passwordless": "allowed",
+        "documentation": "https://www.wellsfargo.com/help/security-and-fraud/passkey-faqs/",
+        "notes": null,
+        "sourceUrl": "https://passkeys.2fa.directory/",
+        "fetchedDate": "2026-12-29"
+      },
+      "dashlanePasskeys": {
+        "matchedDomain": "wellsfargo.com",
+        "listed": true,
+        "sourceUrl": "https://github.com/Dashlane/passkeys-resources",
+        "fetchedDate": "2026-12-29"
+      },
+      "discloseIo": {
+        "programName": "Wells Fargo",
+        "policyUrl": "https://www.wellsfargo.com/privacy-security/fraud/responsible-disclosure-program/",
+        "contactUrl": null,
+        "contactEmail": "ResponsibleDisclosure@wellsfargo.com",
+        "offersBounty": "no",
+        "safeHarbor": "partial",
+        "securitytxtUrl": null,
+        "policyUrlStatus": "alive",
+        "sourceUrl": "https://disclose.io",
+        "fetchedDate": "2026-12-29"
+      },
+      "bountyTargets": {
+        "matchedDomains": [
+          "accountoffers.wellsfargo.com",
+          "connect.secure.wellsfargo.com",
+          "homeloans.wellsfargo.com",
+          "wellsfargo.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "4297": {
+      "cert": 4297,
+      "fdic": {
+        "cert": 4297,
+        "fedRssd": "112837",
+        "legalName": "Capital One, National Association",
+        "city": "Mclean",
+        "state": "VA",
+        "assetsThousands": 661462000,
+        "depositsThousands": 512007000,
+        "fdicWebaddr": "www.capitalone.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "capitalone.com",
+        "methods": [
+          "sms",
+          "email",
+          "custom-software",
+          "custom-hardware"
+        ],
+        "customSoftware": [
+          "Capital One App"
+        ],
+        "customHardware": [
+          "AirKey-enabled Capital One card"
+        ],
+        "documentation": "https://www.capitalone.com/digital/mobile-app-verification/",
+        "notes": "AirKey requires an eligible card and an NFC-enabled phone running the Capital One mobile app.",
+        "sourceUrl": "https://2fa.directory/us/#capitalone.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": {
+        "matchedDomain": "capitalone.com",
+        "mfa": null,
+        "passwordless": "allowed",
+        "documentation": "https://www.capitalone.com/help-center/credit-cards/passkey-support/",
+        "notes": null,
+        "sourceUrl": "https://passkeys.2fa.directory/",
+        "fetchedDate": "2026-12-29"
+      },
+      "dashlanePasskeys": {
+        "matchedDomain": "capitalone.com",
+        "listed": true,
+        "sourceUrl": "https://github.com/Dashlane/passkeys-resources",
+        "fetchedDate": "2026-12-29"
+      },
+      "discloseIo": {
+        "programName": "Capital One",
+        "policyUrl": "https://www.capitalone.com/digital/responsible-disclosure/",
+        "contactUrl": "https://hackerone.com/capital-one/reports/new?type=team&report_type=vulnerability",
+        "contactEmail": null,
+        "offersBounty": "no",
+        "safeHarbor": "none",
+        "securitytxtUrl": null,
+        "policyUrlStatus": "alive",
+        "sourceUrl": "https://disclose.io",
+        "fetchedDate": "2026-12-29"
+      },
+      "bountyTargets": {
+        "matchedDomains": [
+          "billpayment.capitalone.com",
+          "billpaymenttest.capitalone.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "6384": {
+      "cert": 6384,
+      "fdic": {
+        "cert": 6384,
+        "fedRssd": "817824",
+        "legalName": "PNC Bank, National Association",
+        "city": "Wilmington",
+        "state": "DE",
+        "assetsThousands": 622196000,
+        "depositsThousands": 472539000,
+        "fdicWebaddr": "www.pnc.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "pnc.com",
+        "methods": [
+          "sms"
+        ],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": "https://www.pnc.com/en/security-privacy/added-layer-security.html",
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#pnc.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": {
+        "programName": "PNC",
+        "policyUrl": "https://www.pnc.com/en/security-privacy/responsible-disclosure-program.html",
+        "contactUrl": null,
+        "contactEmail": "ResponsibleDisclosure@pnc.com",
+        "offersBounty": "no",
+        "safeHarbor": null,
+        "securitytxtUrl": null,
+        "policyUrlStatus": "alive",
+        "sourceUrl": "https://disclose.io",
+        "fetchedDate": "2026-12-29"
+      },
+      "bountyTargets": null
+    },
+    "6548": {
+      "cert": 6548,
+      "fdic": {
+        "cert": 6548,
+        "fedRssd": "504713",
+        "legalName": "U.S. Bank National Association",
+        "city": "Cincinnati",
+        "state": "OH",
+        "assetsThousands": 685331511,
+        "depositsThousands": 541948488,
+        "fdicWebaddr": "www.usbank.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "usbank.com",
+        "methods": [
+          "sms"
+        ],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": null,
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#usbank.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": {
+        "matchedDomain": "usbank.com",
+        "mfa": null,
+        "passwordless": "allowed",
+        "documentation": "https://www.usbank.com/online-mobile-banking/passkey.html",
+        "notes": null,
+        "sourceUrl": "https://passkeys.2fa.directory/",
+        "fetchedDate": "2026-12-29"
+      },
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": {
+        "matchedDomains": [
+          "uat.billpay.usbank.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "6560": {
+      "cert": 6560,
+      "fdic": {
+        "cert": 6560,
+        "fedRssd": "12311",
+        "legalName": "The Huntington National Bank",
+        "city": "Columbus",
+        "state": "OH",
+        "assetsThousands": 287081435,
+        "depositsThousands": 229260912,
+        "fdicWebaddr": "www.huntington.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "huntington.com",
+        "methods": [
+          "call",
+          "sms",
+          "email"
+        ],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": null,
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#huntington.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": {
+        "matchedDomains": [
+          "rewards.huntington.com",
+          "test-rewards.huntington.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "6672": {
+      "cert": 6672,
+      "fdic": {
+        "cert": 6672,
+        "fedRssd": "723112",
+        "legalName": "Fifth Third Bank, National Association",
+        "city": "Cincinnati",
+        "state": "OH",
+        "assetsThousands": 300339000,
+        "depositsThousands": 245956000,
+        "fdicWebaddr": "www.53.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "53.com",
+        "methods": [
+          "sms"
+        ],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": null,
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#53.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": null
+    },
+    "7213": {
+      "cert": 7213,
+      "fdic": {
+        "cert": 7213,
+        "fedRssd": "476810",
+        "legalName": "Citibank, National Association",
+        "city": "Sioux Falls",
+        "state": "SD",
+        "assetsThousands": 2018870000,
+        "depositsThousands": 1579170000,
+        "fdicWebaddr": "www.citibank.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "citi.com",
+        "methods": [
+          "sms",
+          "call"
+        ],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": "https://online.citi.com/JRS/pands/detail.do?ID=SecurityCenter&section=security_tools",
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#citi.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": {
+        "programName": "Citigroup",
+        "policyUrl": "https://online.citi.com/US/JRS/pands/detail.do?ID=ReportingVulnerability",
+        "contactUrl": null,
+        "contactEmail": "responsible.disclosure@citi.com",
+        "offersBounty": "no",
+        "safeHarbor": "none",
+        "securitytxtUrl": null,
+        "policyUrlStatus": "alive",
+        "sourceUrl": "https://disclose.io",
+        "fetchedDate": "2026-12-29"
+      },
+      "bountyTargets": {
+        "matchedDomains": [
+          "ebills.citi.com",
+          "portal.cards.spring.citi.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "9846": {
+      "cert": 9846,
+      "fdic": {
+        "cert": 9846,
+        "fedRssd": "852320",
+        "legalName": "Truist Bank",
+        "city": "Charlotte",
+        "state": "NC",
+        "assetsThousands": 546612000,
+        "depositsThousands": 421809000,
+        "fdicWebaddr": "www.Truist.com",
+        "charterClass": "NM",
+        "regulator": "FDIC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "truist.com",
+        "methods": [
+          "sms",
+          "call",
+          "email"
+        ],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": null,
+        "notes": "They have a custom app, but users on both iOS and Android report that it doesn't work.",
+        "sourceUrl": "https://2fa.directory/us/#truist.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": {
+        "matchedDomains": [
+          "businessdeposits.digitalcommerce.truist.com",
+          "creditcard.digitalcommerce.truist.com",
+          "deposits.digitalcommerce.truist.com",
+          "developer.truist.com",
+          "dias.bank.truist.com",
+          "dias.oneview.truist.com",
+          "lending.digitalcommerce.truist.com",
+          "new.digitalcommerce.truist.com",
+          "oneview.truist.com",
+          "teammate.digitalcommerce.truist.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "11063": {
+      "cert": 11063,
+      "fdic": {
+        "cert": 11063,
+        "fedRssd": "491224",
+        "legalName": "First-Citizens Bank & Trust Company",
+        "city": "Raleigh",
+        "state": "NC",
+        "assetsThousands": 240758000,
+        "depositsThousands": 185578000,
+        "fdicWebaddr": "www.firstcitizens.com",
+        "charterClass": "NM",
+        "regulator": "FDIC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": null,
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": {
+        "matchedDomains": [
+          "digitalbillpay-cert.firstcitizens.com",
+          "digitalbillpay.firstcitizens.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "12368": {
+      "cert": 12368,
+      "fdic": {
+        "cert": 12368,
+        "fedRssd": "233031",
+        "legalName": "Regions Bank",
+        "city": "Birmingham",
+        "state": "AL",
+        "assetsThousands": 161166000,
+        "depositsThousands": 131251000,
+        "fdicWebaddr": "http://www.regions.com",
+        "charterClass": "SM",
+        "regulator": "FED",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "regions.com",
+        "methods": [],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": null,
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#regions.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": {
+        "matchedDomain": "regions.com",
+        "mfa": null,
+        "passwordless": null,
+        "documentation": null,
+        "notes": null,
+        "sourceUrl": "https://passkeys.2fa.directory/",
+        "fetchedDate": "2026-12-29"
+      },
+      "dashlanePasskeys": null,
+      "discloseIo": {
+        "programName": "Regions",
+        "policyUrl": "https://www.regions.com/about-regions/privacy-security/vulnerability-disclosure-program",
+        "contactUrl": "https://www.regions.com/about-regions/privacy-security/vulnerability-disclosure-program",
+        "contactEmail": null,
+        "offersBounty": "no",
+        "safeHarbor": "full",
+        "securitytxtUrl": null,
+        "policyUrlStatus": "alive",
+        "sourceUrl": "https://disclose.io",
+        "fetchedDate": "2026-12-29"
+      },
+      "bountyTargets": {
+        "matchedDomains": [
+          "regions.com",
+          "onlinepayments.regions.com",
+          "personalpay.onlinepayments.regions.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "16571": {
+      "cert": 16571,
+      "fdic": {
+        "cert": 16571,
+        "fedRssd": "75633",
+        "legalName": "BMO Bank National Association",
+        "city": "Chicago",
+        "state": "IL",
+        "assetsThousands": 253083210,
+        "depositsThousands": 188218297,
+        "fdicWebaddr": "www.bmo.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "bmo.com",
+        "methods": [
+          "sms",
+          "call",
+          "custom-software"
+        ],
+        "customSoftware": [
+          "BMO App Push Notification"
+        ],
+        "customHardware": [],
+        "documentation": "https://www.bmo.com/en-ca/main/personal/security-centre/how-to-protect-yourself/",
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#bmo.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": {
+        "matchedDomains": [
+          "harris-exchange.bmo.com",
+          "usmoneymovement.bmo.com",
+          "usmoneymovement.stage.bmo.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "17534": {
+      "cert": 17534,
+      "fdic": {
+        "cert": 17534,
+        "fedRssd": "280110",
+        "legalName": "KeyBank National Association",
+        "city": "Cleveland",
+        "state": "OH",
+        "assetsThousands": 190145733,
+        "depositsThousands": 158474675,
+        "fdicWebaddr": "www.key.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "key.com",
+        "methods": [],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": null,
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#key.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": {
+        "matchedDomain": "key.com",
+        "mfa": null,
+        "passwordless": null,
+        "documentation": null,
+        "notes": null,
+        "sourceUrl": "https://passkeys.2fa.directory/",
+        "fetchedDate": "2026-12-29"
+      },
+      "dashlanePasskeys": null,
+      "discloseIo": {
+        "programName": "KeyBank",
+        "policyUrl": "https://www.key.com/about/security/privacy-security.jsp",
+        "contactUrl": null,
+        "contactEmail": null,
+        "offersBounty": "no",
+        "safeHarbor": null,
+        "securitytxtUrl": null,
+        "policyUrlStatus": "alive",
+        "sourceUrl": "https://disclose.io",
+        "fetchedDate": "2026-12-29"
+      },
+      "bountyTargets": null
+    },
+    "18409": {
+      "cert": 18409,
+      "fdic": {
+        "cert": 18409,
+        "fedRssd": "497404",
+        "legalName": "TD Bank, National Association",
+        "city": "Wilmington",
+        "state": "DE",
+        "assetsThousands": 341489266,
+        "depositsThousands": 274558944,
+        "fdicWebaddr": "www.td.com/us/en/personal-banking/",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "td.com",
+        "methods": [
+          "sms",
+          "call",
+          "custom-software"
+        ],
+        "customSoftware": [
+          "TD Authenticate"
+        ],
+        "customHardware": [],
+        "documentation": "https://www.td.com/privacy-and-security/privacy-and-security/how-we-protect-you/online-security/2fa.jsp",
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#td.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": {
+        "matchedDomains": [
+          "ftexpress.tdbank.com",
+          "onlinea2a.pat.td.com",
+          "onlinea2a.sit.td.com",
+          "onlinea2a.tdbank.com",
+          "tdor-onlinebillpay.tdbank.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "26881": {
+      "cert": 26881,
+      "fdic": {
+        "cert": 26881,
+        "fedRssd": "962966",
+        "legalName": "SoFi Bank, National Association",
+        "city": "Cottonwood Heights",
+        "state": "UT",
+        "assetsThousands": 63537620,
+        "depositsThousands": 51810507,
+        "fdicWebaddr": "www.sofi.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "sofi.com",
+        "methods": [
+          "sms",
+          "call",
+          "email",
+          "totp"
+        ],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": "https://support.sofi.com/hc/en-us/articles/9274826655757",
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#sofi.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": null
+    },
+    "27314": {
+      "cert": 27314,
+      "fdic": {
+        "cert": 27314,
+        "fedRssd": "1216022",
+        "legalName": "Synchrony Bank",
+        "city": "Draper",
+        "state": "UT",
+        "assetsThousands": 115966000,
+        "depositsThousands": 84742000,
+        "fdicWebaddr": "www.synchronybank.com",
+        "charterClass": "SB",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "synchronybank.com",
+        "methods": [
+          "sms",
+          "call"
+        ],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": "https://www.synchronybank.com/why-synchrony/secure-banking/",
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#synchronybank.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": null
+    },
+    "27471": {
+      "cert": 27471,
+      "fdic": {
+        "cert": 27471,
+        "fedRssd": "1394676",
+        "legalName": "American Express National  Bank",
+        "city": "Sandy",
+        "state": "UT",
+        "assetsThousands": 212673505,
+        "depositsThousands": 167393095,
+        "fdicWebaddr": "www.americanexpress.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "americanexpress.com",
+        "methods": [
+          "sms",
+          "email"
+        ],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": "https://www.americanexpress.com/uk/benefits/service-security/safety-fraud/authentication.html#tabs-759524196_3",
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#americanexpress.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": {
+        "programName": "American Express",
+        "policyUrl": "https://www.americanexpress.com/us/security-center/cybersecurity.html",
+        "contactUrl": null,
+        "contactEmail": "responsible.disclosure@aexp.com",
+        "offersBounty": "no",
+        "safeHarbor": "none",
+        "securitytxtUrl": null,
+        "policyUrlStatus": "alive",
+        "sourceUrl": "https://disclose.io",
+        "fetchedDate": "2026-12-29"
+      },
+      "bountyTargets": null
+    },
+    "29950": {
+      "cert": 29950,
+      "fdic": {
+        "cert": 29950,
+        "fedRssd": "722777",
+        "legalName": "Santander Bank, N.A.",
+        "city": "Wilmington",
+        "state": "DE",
+        "assetsThousands": 204022326,
+        "depositsThousands": 157458480,
+        "fdicWebaddr": "www.santander.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": null,
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": {
+        "matchedDomains": [
+          "achlink.santanderbank.com",
+          "enterprisepaymentlink.santanderbank.com",
+          "businessbillpay.santanderbank.com",
+          "businessbillpaytest.santanderbank.com",
+          "preverifyexternalaccount.santanderbank.com",
+          "retailbillpay.santanderbank.com",
+          "retailbillpaytest.santanderbank.com",
+          "verifyexternalaccount.santanderbank.com",
+          "santanderlink.santanderbank.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "32188": {
+      "cert": 32188,
+      "fdic": {
+        "cert": 32188,
+        "fedRssd": "619877",
+        "legalName": "USAA Federal Savings Bank",
+        "city": "Phoenix",
+        "state": "AZ",
+        "assetsThousands": 103858000,
+        "depositsThousands": 90566000,
+        "fdicWebaddr": "www.usaa.com",
+        "charterClass": "SB",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "usaa.com",
+        "methods": [
+          "sms",
+          "email",
+          "custom-software"
+        ],
+        "customSoftware": [
+          "Symantec VIP"
+        ],
+        "customHardware": [],
+        "documentation": "https://www.usaa.com/inet/pages/security_token_logon_options",
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#usaa.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": {
+        "matchedDomains": [
+          "api.usaa.com",
+          "api-a.usaa.com",
+          "b2bapi-a.usaa.com",
+          "b2bapi.usaa.com",
+          "b2blsapi-a.usaa.com",
+          "b2blsapi.usaa.com",
+          "vlapi.usaa.com",
+          "mapi.usaa.com",
+          "mapi-a.usaa.com",
+          "wsmbr.usaa.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "33124": {
+      "cert": 33124,
+      "fdic": {
+        "cert": 33124,
+        "fedRssd": "2182786",
+        "legalName": "Goldman Sachs Bank USA",
+        "city": "New York",
+        "state": "NY",
+        "assetsThousands": 789723000,
+        "depositsThousands": 519089000,
+        "fdicWebaddr": "www.marcus.com",
+        "charterClass": "SM",
+        "regulator": "FED",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "marcus.com",
+        "methods": [
+          "sms",
+          "email"
+        ],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": null,
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#marcus.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": {
+        "programName": "Goldman Sachs",
+        "policyUrl": "https://www.goldmansachs.com/privacy-and-cookies/global-privacy-policy.html",
+        "contactUrl": "https://hackerone.com/goldmansachs",
+        "contactEmail": null,
+        "offersBounty": "yes",
+        "safeHarbor": "none",
+        "securitytxtUrl": null,
+        "policyUrlStatus": "alive",
+        "sourceUrl": "https://disclose.io",
+        "fetchedDate": "2026-12-29"
+      },
+      "bountyTargets": {
+        "matchedDomains": [
+          "developer.gs.com",
+          "marquee.gs.com",
+          "research.gs.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "57203": {
+      "cert": 57203,
+      "fdic": {
+        "cert": 57203,
+        "fedRssd": "2980209",
+        "legalName": "Barclays Bank Delaware",
+        "city": "Wilmington",
+        "state": "DE",
+        "assetsThousands": 42489000,
+        "depositsThousands": 34629000,
+        "fdicWebaddr": "www.barclaysus.com/deposits",
+        "charterClass": "NM",
+        "regulator": "FDIC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": null,
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": null
+    },
+    "57450": {
+      "cert": 57450,
+      "fdic": {
+        "cert": 57450,
+        "fedRssd": "3150447",
+        "legalName": "Charles Schwab Bank, SSB",
+        "city": "Westlake",
+        "state": "TX",
+        "assetsThousands": 246713000,
+        "depositsThousands": 219526000,
+        "fdicWebaddr": "www.schwabbank.com",
+        "charterClass": "SM",
+        "regulator": "FED",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "schwab.com",
+        "methods": [
+          "sms",
+          "custom-software",
+          "custom-hardware"
+        ],
+        "customSoftware": [
+          "Symantec VIP"
+        ],
+        "customHardware": [
+          "Symantec VIP token"
+        ],
+        "documentation": "https://www.schwab.com/help/two-factor-authentication",
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#schwab.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": {
+        "matchedDomain": "schwab.com",
+        "mfa": null,
+        "passwordless": "allowed",
+        "documentation": "https://www.schwab.com/schwabsafe/keepingsafe",
+        "notes": null,
+        "sourceUrl": "https://passkeys.2fa.directory/",
+        "fetchedDate": "2026-12-29"
+      },
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": {
+        "matchedDomains": [
+          "billpay.schwab.com",
+          "paybills.schwab.com",
+          "paybillstest.schwab.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "57803": {
+      "cert": 57803,
+      "fdic": {
+        "cert": 57803,
+        "fedRssd": "3284070",
+        "legalName": "Ally Bank",
+        "city": "Sandy",
+        "state": "UT",
+        "assetsThousands": 191891000,
+        "depositsThousands": 159321000,
+        "fdicWebaddr": "www.ally.com",
+        "charterClass": "SM",
+        "regulator": "FED",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "ally.com",
+        "methods": [
+          "sms",
+          "call"
+        ],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": "https://www.ally.com/messages/sms/",
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#ally.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": null,
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": {
+        "matchedDomains": [
+          "securebillpay-sit.ally.com",
+          "securebillpay.ally.com",
+          "securetransfer-sit.ally.com",
+          "securetransfer.ally.com"
+        ],
+        "listed": true,
+        "sourceUrl": "https://github.com/arkadiyt/bounty-targets-data",
+        "fetchedDate": "2026-12-29"
+      }
+    },
+    "57957": {
+      "cert": 57957,
+      "fdic": {
+        "cert": 57957,
+        "fedRssd": "3303298",
+        "legalName": "Citizens Bank, National Association",
+        "city": "Providence",
+        "state": "RI",
+        "assetsThousands": 233587718,
+        "depositsThousands": 188137747,
+        "fdicWebaddr": "www.citizensbank.com",
+        "charterClass": "N",
+        "regulator": "OCC",
+        "active": true,
+        "reportDate": "09/30/2026"
+      },
+      "twofaDirectory": {
+        "matchedDomain": "citizensbank.com",
+        "methods": [],
+        "customSoftware": [],
+        "customHardware": [],
+        "documentation": null,
+        "notes": null,
+        "sourceUrl": "https://2fa.directory/us/#citizensbank.com",
+        "fetchedDate": "2026-12-29"
+      },
+      "passkeysDirectory": {
+        "matchedDomain": "citizensbank.com",
+        "mfa": null,
+        "passwordless": null,
+        "documentation": null,
+        "notes": null,
+        "sourceUrl": "https://passkeys.2fa.directory/",
+        "fetchedDate": "2026-12-29"
+      },
+      "dashlanePasskeys": null,
+      "discloseIo": null,
+      "bountyTargets": null
+    }
+  }
+}

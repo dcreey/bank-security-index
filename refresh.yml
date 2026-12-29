@@ -1,0 +1,24 @@
+# Manual refreshes for U.S. Bank Cybersecurity Readiness Index (lab rule 35).
+# Read weekly by tools/refreshes.mjs in useful-ai-lab.
+
+- id: weekly-passive-refresh-pr
+  what: "Review and merge the \"Weekly passive refresh\" pull request"
+  why_manual: "The weekly workflow opens a pull request; a person inspects a sample of changed passive scan and feed diffs before merging to main"
+  schedule: { every_days: 10 }
+  lead_days: 0
+  who: owner+agent
+  agent_prompt: "In ~/dev/bank-security-index, open the newest 'Weekly passive refresh' pull request (gh pr list). Check out its branch, run npm test, verify there are no transient DNS/TLS scan timeouts that zeroed out a bank's passive score, and report whether it is safe to merge. Don't merge: the owner merges."
+  done_when: { path: data/index.json }
+  est_time: 15m
+  est_cost: $0
+
+- id: quarterly-policy-citation-audit
+  what: "Re-verify Tier 2 public bank policy citations and review open correction/customer-report issues"
+  why_manual: "Bank help-center URLs move and policies change behind bot-protected pages; every Tier 2/Tier 3 entry must be checked by a person against an exact verbatim quote or redacted report"
+  schedule: { months: [1, 4, 7, 10], day: 15 }
+  lead_days: 10
+  who: owner+agent
+  agent_prompt: "In ~/dev/bank-security-index, check every sourceUrl in data/policies.json and review open GitHub issues labeled correction or customer-report. Update any changed quotes or verifiedDates, rebuild with npm run build-data, run npm test, and commit. Never guess unknown policies; leave unverified fields null. Don't push."
+  done_when: { path: data/policies.json, field: audited }
+  est_time: 1h
+  est_cost: $0

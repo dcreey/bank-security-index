@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>U.S. Bank Cybersecurity Readiness Index — Useful AI Lab</title>
+  <meta name="description" content="Compare how well U.S. banks protect your account from takeover, beyond simple passkey and 2FA checkboxes. Free, open-source, strictly passive public scans and cited policies.">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav aria-label="Site navigation">
+    <div class="wrap">
+      <a class="brand" href="/">U.S. Bank Cybersecurity Readiness Index</a>
+      <div class="links">
+        <a href="/" data-tab="index" aria-current="page">Index</a>
+        <a href="/?tab=methodology" data-tab="methodology">Methodology &amp; Rubric</a>
+        <a href="/?tab=contribute" data-tab="contribute">Right of Reply &amp; Submit</a>
+        <a href="https://usefulailab.org/projects/bank-security-index" target="_blank" rel="noopener noreferrer">Useful AI Lab ↗</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <header class="hero">
+      <h1>How well does my bank actually protect my account from takeover?</h1>
+      <p class="lede">
+        Compare major U.S. retail and online banks beyond simple passkey and 2FA checkboxes—showing each bank’s
+        <strong>best login factor</strong> beside its <strong>strictest enforceable policy</strong>, plus passive
+        email, web, encryption, and vulnerability-disclosure checks.
+      </p>
+      <p class="scope-note">
+        <strong>Scope:</strong> Measures observable customer-facing account-takeover protections and public technical hygiene—not a bank’s internal security team, fraud reimbursement history, or financial safety. Unknown behind-the-login policies stay blank rather than guessed.
+      </p>
+    </header>
+
+    <section id="statsBar" class="stats" aria-label="Index summary statistics"></section>
+
+    <!-- MAIN INDEX VIEW -->
+    <section id="viewIndex">
+      <div id="bankDetail" class="detail-panel" hidden></div>
+
+      <div class="controls" aria-label="Filter and sort banks">
+        <label class="ctrl-search">
+          Search bank, domain, or FDIC CERT
+          <input id="qInput" type="search" placeholder="e.g., Chase, Ally, 628, sofi.com" autocomplete="off">
+        </label>
+        <label>
+          Bank type
+          <select id="typeSelect">
+            <option value="all">All banks</option>
+            <option value="retail">Retail / branch banks</option>
+            <option value="online">Online-only / direct banks</option>
+          </select>
+        </label>
+        <label>
+          Best login factor
+          <select id="factorSelect">
+            <option value="all">All login levels</option>
+            <option value="phishing-resistant">Passkeys / Security Key (FIDO2)</option>
+            <option value="app-or-token">Authenticator App / Push / Token</option>
+            <option value="sms-voice-email">SMS / Voice / Email OTP only</option>
+            <option value="none-documented">None documented yet</option>
+          </select>
+        </label>
+        <label>
+          Sort by
+          <select id="sortSelect">
+            <option value="score">Overall Score (0–100)</option>
+            <option value="public">Public Hygiene Score (Tier 1 %)</option>
+            <option value="login">Login &amp; MFA Score</option>
+            <option value="email">Email Anti-Phishing Score</option>
+            <option value="web">Web &amp; TLS Score</option>
+            <option value="assets">Bank Assets (largest first)</option>
+            <option value="name">Bank Name (A–Z)</option>
+          </select>
+        </label>
+        <button id="resetBtn" type="button" class="ghost">Reset</button>
+      </div>
+
+      <p id="resultMeta" class="note"></p>
+
+      <div class="scroll-x">
+        <table class="banks-table" aria-label="U.S. bank cybersecurity readiness scores">
+          <thead>
+            <tr>
+              <th>Bank (FDIC CERT)</th>
+              <th class="n">Score</th>
+              <th class="n">Public Hygiene</th>
+              <th>Best Login Factor</th>
+              <th>Strictest Enforceable Policy</th>
+              <th class="n">Coverage</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="banksBody">
+            <tr><td colspan="7" class="muted">Loading bank index data…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <section class="ai-section" aria-label="Take this view to an AI chat">
+        <h2>Ask an AI about these banks</h2>
+        <p class="note">Copy the current filtered comparison with its sources, evidence tiers, and dates into your own AI chat. This site sends nothing anywhere.</p>
+        <div id="indexAiCopy"></div>
+      </section>
+    </section>
+
+    <!-- METHODOLOGY & RUBRIC VIEW -->
+    <section id="viewMethodology" hidden>
+      <h2>Standards-Backed Rubric (0–100)</h2>
+      <p>Every score is calculated deterministically by <a href="https://github.com/dcreey/bank-security-index/blob/main/lib/scoring.js" target="_blank" rel="noopener noreferrer"><code>lib/scoring.js</code></a> directly from verified data. AI never scores a bank or fills in unknown policies from memory.</p>
+
+      <div class="scroll-x">
+        <table>
+          <thead>
+            <tr>
+              <th>Area</th>
+              <th class="n">Max Pts</th>
+              <th>Standards</th>
+              <th>What it measures</th>
+            </tr>
+          </thead>
+          <tbody id="rubricBody"></tbody>
+        </table>
+      </div>
+
+      <h3>Weakest-Link Downgrade Caps</h3>
+      <div class="callout">
+        <p><strong>Why caps matter:</strong> An account is only as strong as its weakest path in. Offering passkeys or hardware keys provides far less takeover protection if an attacker can still downgrade to SMS codes or guessable recovery questions.</p>
+        <ul class="plain">
+          <li><strong>Weak-fallback cap (max 75/100 total, 15/30 login):</strong> Applied when a bank offers passkeys or hardware security keys, but verified evidence confirms weak SMS, voice, or email fallbacks cannot be completely disabled.</li>
+          <li><strong>No strong MFA cap (max 70/100 total):</strong> Applied when a bank only documents SMS, voice, or email OTP (or no MFA at all), regardless of strong email or TLS hygiene.</li>
+          <li><strong>Unknowns stay unverified:</strong> When we have not yet verified a behind-the-login control (such as disabling SMS fallback or configuring transfer lockdowns), it is recorded as <code>Unverified</code> (0 points awarded, reflected transparently in the bank’s <strong>Coverage %</strong>) rather than guessed.</li>
+        </ul>
+      </div>
+
+      <h3>Three Evidence Tiers</h3>
+      <div class="tier-grid">
+        <div class="card">
+          <p><span class="tier tier1">Tier 1 · Passive Scan</span></p>
+          <p>Strictly passive, reproducible public technical checks: DNS (SPF, DMARC, BIMI, MTA-STS, CAA, DNSSEC), TLS 1.3 &amp; post-quantum key exchange, public homepage HTTPS redirect &amp; headers, and RFC <code>/.well-known/</code> files. Never probes login forms or private portals.</p>
+        </div>
+        <div class="card">
+          <p><span class="tier tier2">Tier 2 · Cited Policy / Open Feed</span></p>
+          <p>Official public bank help centers, security documentation, and license-clean open datasets matched to official FDIC CERT and Federal Reserve RSSD IDs. Every curated policy claim requires an exact HTTPS URL, a verbatim quote, and a verification date.</p>
+        </div>
+        <div class="card">
+          <p><span class="tier tier3">Tier 3 · Customer Report</span></p>
+          <p>Reviewer-checked account-holder reports covering behind-the-login controls (disabling SMS fallback, transfer lockdowns, recovery questions). Kept in its own evidence tier and requires redacted screenshots or step-by-step verification notes reviewed by a maintainer.</p>
+        </div>
+      </div>
+
+      <h3>Open Data Sources &amp; Downloads</h3>
+      <div id="sourcesList"></div>
+      <p class="note">
+        Download open JSON snapshots directly:
+        <a href="/data/index.json"><code>/data/index.json</code></a> ·
+        <a href="/data/passive-scans.json"><code>/data/passive-scans.json</code></a>
+      </p>
+    </section>
+
+    <!-- CONTRIBUTE / RIGHT OF REPLY VIEW -->
+    <section id="viewContribute" hidden>
+      <h2>Right of Reply &amp; Community Verification</h2>
+      <p>Banks change security controls regularly, and many critical protections—like disabling SMS fallback or locking down outbound wire transfers—live behind the login screen where passive scans cannot see them.</p>
+
+      <div class="tier-grid">
+        <div class="card">
+          <h3>For Bank Security Teams (Tier 2 Correction)</h3>
+          <p>If your institution’s entry is inaccurate or outdated, submit a documented correction with an exact public URL and verbatim quote from your public security documentation or help center. We review and publish verified updates in git history with full attribution.</p>
+          <p><a class="btn" href="https://github.com/dcreey/bank-security-index/issues/new?template=bank-correction.yml" target="_blank" rel="noopener noreferrer">Submit a bank correction ↗</a></p>
+        </div>
+        <div class="card">
+          <h3>For Account Holders (Tier 3 Report)</h3>
+          <p>Help verify behind-the-login controls: can you turn off SMS fallback after enrolling a passkey? Can you disable security questions or set a wire/Zelle lockdown? Follow our template and <strong>redact all personal and account information</strong> before sharing.</p>
+          <p><a class="btn" href="https://github.com/dcreey/bank-security-index/issues/new?template=customer-report.yml" target="_blank" rel="noopener noreferrer">Submit a redacted customer report ↗</a></p>
+        </div>
+      </div>
+
+      <h3>Editorial &amp; Verification Policy</h3>
+      <ul class="plain">
+        <li><strong>No guessing:</strong> We never fill in unknown policies from memory or unverified forum posts.</li>
+        <li><strong>Strictly passive:</strong> Our automated scanner only inspects public DNS, port-443 TLS handshakes, public homepage headers, and standard <code>/.well-known/</code> files.</li>
+        <li><strong>Full audit trail:</strong> Every scoring rule, data change, and citation lives publicly in <a href="https://github.com/dcreey/bank-security-index" target="_blank" rel="noopener noreferrer">github.com/dcreey/bank-security-index</a>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>
+        Part of the <a href="https://usefulailab.org" target="_blank" rel="noopener noreferrer">Useful AI Lab</a> —
+        free, MIT-licensed open source, zero tracking, zero ads, no server.
+        <a href="https://usefulailab.org/projects/bank-security-index" target="_blank" rel="noopener noreferrer">Project page ↗</a> ·
+        <a href="https://github.com/dcreey/bank-security-index" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a> ·
+        <a href="/llms.txt">llms.txt</a> ·
+        <a href="/data/index.json">Open JSON data</a>
+      </p>
+      <p id="footerDates" class="note"></p>
+    </div>
+  </footer>
+
+  <script src="/scoring.js"></script>
+  <script src="/url-state.js"></script>
+  <script src="/ai-copy.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

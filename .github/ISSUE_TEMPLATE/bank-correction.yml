@@ -1,0 +1,58 @@
+name: Bank right-of-reply or policy correction
+description: Submit a documented correction or update from a bank security team or researcher (Tier 2 public policy).
+title: "[Correction] "
+labels: ["correction", "tier-2"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to correct or update a bank's entry using a **public, verifiable source**.
+        Every Tier 2 claim requires an exact public URL and verbatim quote. Never include private customer data or internal credentials.
+  - type: input
+    id: bank
+    attributes:
+      label: Bank name and FDIC CERT number
+      placeholder: "e.g., Example Bank, N.A. (FDIC CERT 12345)"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Scoring area
+      options:
+        - Login Strength & Enforceable Policy
+        - Account Recovery & Transfer Lockdowns
+        - Email Anti-Phishing Hygiene (DNS)
+        - Web & Encryption Hygiene (TLS / Headers)
+        - Tokenized Open Banking (FDX / OAuth)
+        - Public Vulnerability Disclosure (VDP / security.txt)
+        - Bank Roster / Official Domain / FDIC ID
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What should be corrected or added?
+      description: Describe the exact field and why the current entry is inaccurate or outdated.
+    validations:
+      required: true
+  - type: input
+    id: source_url
+    attributes:
+      label: Public source URL
+      description: Exact help-center, security-policy, or official documentation URL.
+      placeholder: "https://www.examplebank.com/security/..."
+    validations:
+      required: true
+  - type: textarea
+    id: quote
+    attributes:
+      label: Verbatim quote from the public source
+      description: Copy the exact sentence(s) from the source page that support this claim.
+    validations:
+      required: true
+  - type: input
+    id: affiliation
+    attributes:
+      label: Affiliation (optional)
+      placeholder: "e.g., Bank security team (optional: official domain email or /.well-known/security.txt reference), researcher, or customer"

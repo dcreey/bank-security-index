@@ -1,0 +1,288 @@
+'use strict';
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+
+const parsers = require('../lib/parsers');
+const scoring = require('../lib/scoring');
+const AiCopy = require('../lib/ai-copy');
+const UrlState = require('../lib/url-state');
+const { buildIndex, validatePolicies } = require('../tools/build-data');
+
+const ROOT = path.join(__dirname, '..');
+
+// --- 1. Passive record parsers ---
+test('parseSpf classifies hardfail, softfail, neutral, passall, redirect, and missing', () => {
+  assert.equal(parsers.parseSpf(['v=spf1 include:_spf.example.com -all']).mechanism, 'hardfail');
+  assert.equal(parsers.parseSpf(['v=spf1 include:_spf.example.com ~all']).mechanism, 'softfail');
+  assert.equal(parsers.parseSpf(['v=spf1 ?all']).mechanism, 'neutral');
+  assert.equal(parsers.parseSpf(['v=spf1 +all']).mechanism, 'passall');
+  assert.equal(parsers.parseSpf(['v=spf1 redirect=_spf.citi.com']).mechanism, 'redirect');
+  assert.equal(parsers.parseSpf(['google-site-verification=abc']).present, false);
+});
+
+test('parseDmarc extracts policy, pct, subdomain policy, and rua', () => {
+  const r = parsers.parseDmarc(['v=DMARC1; p=reject; sp=quarantine; pct=50; rua=mailto:dmarc@bank.example']);
+  assert.equal(r.present, true);
+  assert.equal(r.policy, 'reject');
+  assert.equal(r.subdomainPolicy, 'quarantine');
+  assert.equal(r.pct, 50);
+  assert.equal(r.hasRua, true);
+
+  const def = parsers.parseDmarc(['v=DMARC1; p=reject']);
+  assert.equal(def.pct, 100);
+  assert.equal(parsers.parseDmarc([]).policy, 'missing');
+});
+
+test('parseBimi distinguishes VMC authority vs logo-only vs missing', () => {
+  const vmc = parsers.parseBimi(['v=BIMI1; l=https://bank.example/logo.svg; a=https://bank.example/vmc.pem']);
+  assert.equal(vmc.present, true);
+  assert.equal(vmc.hasLogo, true);
+  assert.equal(vmc.hasAuthority, true);
+
+  const noAuth = parsers.parseBimi(['v=BIMI1; l=https://bank.example/logo.svg; a=;']);
+  assert.equal(noAuth.present, true);
+  assert.equal(noAuth.hasAuthority, false);
+});
+
+test('parseMtaSts parses enforce and testing modes', () => {
+  const enf = parsers.parseMtaSts(['v=STSv1; id=20261201'], 'version: STSv1\nmode: enforce\nmx: *.bank.example\nmax_age: 604800\n');
+  assert.equal(enf.present, true);
+  assert.equal(enf.mode, 'enforce');
+  assert.equal(enf.maxAge, 604800);
+
+  const miss = parsers.parseMtaSts([], null);
+  assert.equal(miss.present, false);
+  assert.equal(miss.mode, 'missing');
+});
+
+test('parseHsts and parseSecurityHeaders extract HSTS flags and headers case-insensitively', () => {
+  const h = parsers.parseSecurityHeaders({
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
+    'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'",
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer'
+  });
+  assert.equal(h.hsts.present, true);
+  assert.equal(h.hsts.maxAge, 31536000);
+  assert.equal(h.hsts.includeSubDomains, true);
+  assert.equal(h.hsts.preload, true);
+  assert.equal(h.hasCsp, true);
+  assert.equal(h.hasFrameProtection, true);
+  assert.equal(h.hasNosniff, true);
+});
+
+test('parseSecurityTxt validates RFC 9116 contacts, future RFC 3339 Expires, malformed dates, expired dates, and HTML pages', () => {
+  const good = parsers.parseSecurityTxt('Contact: mailto:sec@bank.example\nExpires: 2028-01-01T00:00:00Z\nPolicy: https://bank.example/vdp\n', '2026-12-29');
+  assert.equal(good.present, true);
+  assert.equal(good.valid, true);
+  assert.equal(good.expired, false);
+  assert.equal(good.malformedExpires, false);
+
+  const malformed = parsers.parseSecurityTxt('Contact: mailto:sec@pnc.example\nExpires: 12-31-2027T17:00:00.000Z\n', '2026-12-29');
+  assert.equal(malformed.present, true);
+  assert.equal(malformed.valid, false);
+  assert.equal(malformed.malformedExpires, true);
+
+  const expired = parsers.parseSecurityTxt('Contact: mailto:sec@bank.example\nExpires: 2025-01-01T00:00:00Z\n', '2026-12-29');
+  assert.equal(expired.present, true);
+  assert.equal(expired.valid, false);
+  assert.equal(expired.expired, true);
+
+  const html = parsers.parseSecurityTxt('<!DOCTYPE html><html><body>Not found</body></html>', '2026-12-29');
+  assert.equal(html.present, false);
+});
+
+test('parseOpensslTls handles OpenSSL 3.x and 4.x output including post-quantum X25519MLKEM768', () => {
+  const out4 = [
+    'CONNECTION ESTABLISHED',
+    'Protocol version: TLSv1.3',
+    'Ciphersuite: TLS_AES_256_GCM_SHA384',
+    'Negotiated TLS1.3 group: X25519MLKEM768',
+    'DONE'
+  ].join('\n');
+  const p = parsers.parseOpensslTls(out4);
+  assert.equal(p.protocol, 'TLSv1.3');
+  assert.equal(p.cipher, 'TLS_AES_256_GCM_SHA384');
+  assert.equal(p.keyExchange, 'X25519MLKEM768');
+  assert.equal(p.postQuantum, true);
+
+  const outClassical = 'Protocol: TLSv1.2\nCipher: ECDHE-RSA-AES128-GCM-SHA256\nServer Temp Key: X25519, 253 bits\n';
+  const c = parsers.parseOpensslTls(outClassical);
+  assert.equal(c.protocol, 'TLSv1.2');
+  assert.equal(c.postQuantum, false);
+});
+
+// --- 2. Scoring rubric & weakest-link caps ---
+test('Rubric area max points sum exactly to 100', () => {
+  const sum = scoring.AREAS.reduce((s, a) => s + a.maxPoints, 0);
+  assert.equal(sum, 100);
+});
+
+function perfectInput() {
+  const claim = (val) => ({
+    value: val,
+    tier: 'tier2_policy',
+    source: 'Official Security Guide',
+    sourceUrl: 'https://examplebank.test/security',
+    quote: 'Verbatim documented policy statement.',
+    verifiedDate: '2026-12-29'
+  });
+  return {
+    bank: { cert: 99999, fedRssd: '123456', brand: 'Gold Standard Bank', type: 'online', domain: 'examplebank.test' },
+    feeds: {
+      fdic: { cert: 99999, fedRssd: '123456', legalName: 'Gold Standard Bank, N.A.', assetsThousands: 50000000, depositsThousands: 40000000, city: 'Austin', state: 'TX', regulator: 'OCC' },
+      passkeysDirectory: { matchedDomain: 'examplebank.test', passwordless: 'allowed', documentation: 'https://examplebank.test/passkeys', fetchedDate: '2026-12-29' },
+      discloseIo: { programName: 'Gold Standard Bank', policyUrl: 'https://examplebank.test/vdp', offersBounty: 'yes', safeHarbor: 'full', fetchedDate: '2026-12-29' }
+    },
+    scan: {
+      scannedDate: '2026-12-29',
+      dns: {
+        spf: { present: true, mechanism: 'hardfail', record: 'v=spf1 -all' },
+        dmarc: { present: true, policy: 'reject', pct: 100, record: 'v=DMARC1; p=reject' },
+        bimi: { present: true, hasLogo: true, hasAuthority: true, record: 'v=BIMI1; l=https://a/b.svg; a=https://a/v.pem' },
+        mtaSts: { present: true, mode: 'enforce', record: 'v=STSv1; id=1' },
+        caa: { present: true, issuers: ['digicert.com'] },
+        dnssec: { validated: true }
+      },
+      web: {
+        httpStatus: 301,
+        httpRedirectsToHttps: true,
+        httpsStatus: 200,
+        headersObserved: true,
+        tls: { protocol: 'TLSv1.3', cipher: 'TLS_AES_256_GCM_SHA384', keyExchange: 'X25519MLKEM768', postQuantum: true, method: 'openssl', host: 'www.examplebank.test' },
+        headers: { hsts: { present: true, maxAge: 31536000, includeSubDomains: true, preload: true }, hasCsp: true, hasFrameProtection: true, hasNosniff: true }
+      },
+      wellKnown: {
+        securityTxt: { present: true, valid: true, expired: false, contacts: ['mailto:sec@examplebank.test'], expires: '2028-01-01T00:00:00Z', url: 'https://www.examplebank.test/.well-known/security.txt' },
+        changePassword: { present: true, status: 302 },
+        passkeyEndpoints: { present: true, status: 200 }
+      }
+    },
+    policy: {
+      claims: {
+        canDisableSmsFallback: claim(true),
+        supportsMultipleStrongKeys: claim(true),
+        noWeakKbaRecovery: claim(true),
+        transferLockdown: claim(true),
+        securityAlerts: claim(true),
+        cardFreezeAndSessionRevoke: claim(true),
+        oauthOpenBanking: claim(true),
+        appRevocationPortal: claim(true)
+      }
+    }
+  };
+}
+
+test('Perfect bank scores 100/100 with 100% coverage and zero caps', () => {
+  const res = scoring.scoreBank(perfectInput());
+  assert.equal(res.score, 100);
+  assert.equal(res.uncappedScore, 100);
+  assert.equal(res.coveragePct, 100);
+  assert.equal(res.publicHygieneScore, 100);
+  assert.equal(res.capsApplied.length, 0);
+  assert.equal(res.strictestEnforceableStatus, 'strong');
+});
+
+test('Weakest-link cap limits phishing-resistant bank with non-disableable SMS fallback to 15/30 login and 75/100 total', () => {
+  const input = perfectInput();
+  input.policy.claims.canDisableSmsFallback.value = false;
+  const res = scoring.scoreBank(input);
+  assert.equal(res.areas.login.score, 15);
+  assert.equal(res.uncappedScore, 85); // 15 login + 20 rec + 18 email + 16 web + 8 ob + 8 disc = 85
+  assert.equal(res.score, 75);
+  assert.ok(res.capsApplied.some((c) => c.id === 'weak-fallback-cap'));
+  assert.equal(res.strictestEnforceableStatus, 'weak');
+});
+
+test('SMS-only bank is capped at 70/100 even with perfect recovery, email, web, open banking, and disclosure', () => {
+  const input = perfectInput();
+  input.feeds.passkeysDirectory = null;
+  input.feeds.twofaDirectory = { methods: ['sms', 'call'], fetchedDate: '2026-12-29' };
+  delete input.policy.claims.canDisableSmsFallback;
+  const res = scoring.scoreBank(input);
+  assert.equal(res.bestFactor, 'sms-voice-email');
+  assert.ok(res.uncappedScore > 70);
+  assert.equal(res.score, 70);
+  assert.ok(res.capsApplied.some((c) => c.id === 'no-strong-mfa-cap'));
+});
+
+test('Passkeys Directory empty entry (no passwordless/mfa) is NOT counted as passkey support', () => {
+  const f = scoring.deriveBestFactor({
+    passkeysDirectory: { matchedDomain: 'regions.com', mfa: null, passwordless: null, fetchedDate: '2026-12-29' },
+    twofaDirectory: { methods: [], fetchedDate: '2026-12-29' }
+  }, {});
+  assert.equal(f.factor, 'none-documented');
+  assert.equal(f.passkeysListed, false);
+});
+
+test('Unverified behind-the-login policies stay unverified rather than guessed', () => {
+  const input = perfectInput();
+  input.policy = { claims: {} };
+  const res = scoring.scoreBank(input);
+  assert.equal(res.strictestEnforceableStatus, 'unknown');
+  assert.ok(res.tierCounts.unverified > 0);
+  assert.ok(res.coveragePct < 100);
+});
+
+// --- 3. Committed dataset integrity & policy citation rules ---
+test('validatePolicies rejects uncited non-null claims', () => {
+  const bad = {
+    banks: {
+      '628': {
+        claims: {
+          transferLockdown: { value: true, tier: 'tier2_policy', sourceUrl: '', quote: '', verifiedDate: '2026-12-29' }
+        }
+      }
+    }
+  };
+  const errs = validatePolicies(bad);
+  assert.ok(errs.length >= 2);
+});
+
+test('Committed data/index.json is reproducible, valid, and has FDIC CERT + Fed RSSD for every bank', () => {
+  const committed = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/index.json'), 'utf8'));
+  const rebuilt = buildIndex();
+  assert.deepEqual(committed, rebuilt);
+  assert.ok(committed.banks.length >= 20 && committed.banks.length <= 35);
+  for (const b of committed.banks) {
+    assert.ok(Number.isInteger(b.cert) && b.cert > 0, `valid FDIC cert for ${b.brand}`);
+    assert.ok(typeof b.fedRssd === 'string' && b.fedRssd.length > 0, `valid Fed RSSD for ${b.brand}`);
+    assert.ok(b.score >= 0 && b.score <= 100);
+    assert.ok(b.publicHygieneScore >= 0 && b.publicHygieneScore <= 100);
+    assert.ok(b.coveragePct >= 0 && b.coveragePct <= 100);
+  }
+});
+
+// --- 4. Vendored kit integrity (lab rules 21 & 22) ---
+test('Vendored lab kit files in lib/ match their sha256 headers and work cleanly', () => {
+  const headerRe = /^\/\/ Vendored from github\.com\/dcreey\/useful-ai-lab kit\/(\S+) at ([0-9a-f]{40}) \(sha256 ([0-9a-f]{64}) of the lines below\)\.[^\n]*\n/;
+  for (const file of ['ai-copy.js', 'url-state.js']) {
+    const text = fs.readFileSync(path.join(ROOT, 'lib', file), 'utf8');
+    const m = headerRe.exec(text);
+    assert.ok(m, `${file} has vendored kit header`);
+    const actual = crypto.createHash('sha256').update(text.slice(m[0].length)).digest('hex');
+    assert.equal(actual, m[3], `${file} was not edited after vendoring`);
+  }
+
+  const fields = {
+    q: { type: 'string' },
+    sort: { type: 'enum', values: ['score', 'public', 'name'], default: 'score' },
+    bank: { type: 'int', min: 1 }
+  };
+  const v = UrlState.read(fields, '?q=chase&sort=public&bank=628');
+  assert.deepEqual(v, { q: 'chase', sort: 'public', bank: 628 });
+  assert.equal(UrlState.query(fields, { q: '', sort: 'score', bank: null }), '');
+
+  const txt = AiCopy.build({
+    intro: 'U.S. Bank Cybersecurity Readiness Index',
+    url: 'https://bank-security.usefulailab.org/?bank=628',
+    blocks: [{ heading: 'Chase', lines: ['Score: 52/100'] }],
+    sources: ['FDIC BankFind, 2026-12-29'],
+    question: 'What are Chase’s biggest gaps?'
+  });
+  assert.ok(txt.includes('Chase'));
+  assert.ok(txt.includes('FDIC BankFind'));
+});

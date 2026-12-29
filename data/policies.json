@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "1.0.0",
+  "audited": "2026-12-29",
+  "policyNote": "Every non-null claim must carry an exact sourceUrl, a verbatim quote (or redacted Tier 3 customer report reference), a tier ('tier2_policy' or 'tier3_customer'), and a verifiedDate (YYYY-MM-DD). Unknown behind-the-login controls stay null and are never guessed.",
+  "banks": {
+    "628": {
+      "brand": "Chase",
+      "claims": {
+        "canDisableSmsFallback": {
+          "value": false,
+          "tier": "tier2_policy",
+          "source": "Passkeys Directory (CC-BY-4.0)",
+          "sourceUrl": "https://www.chase.com/digital/resources/privacy-security/security/how-you-can-protect",
+          "quote": "Passkeys only work on the web.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "3510": {
+      "brand": "Bank of America",
+      "claims": {
+        "canDisableSmsFallback": {
+          "value": false,
+          "tier": "tier2_policy",
+          "source": "2FA Directory (CC-BY-4.0)",
+          "sourceUrl": "https://www.bankofamerica.com/security-center/online-banking/",
+          "quote": "Mobile apps only use SMS 2FA",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    }
+  }
+}

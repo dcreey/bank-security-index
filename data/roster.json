@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Seeded major U.S. retail and online-only consumer banks tracked by official FDIC CERT and Federal Reserve RSSD IDs.",
+  "banks": [
+    { "cert": 628, "fedRssd": "852218", "brand": "Chase", "type": "retail", "domain": "chase.com", "altDomains": ["jpmorganchase.com", "jpmorgan.com"] },
+    { "cert": 3510, "fedRssd": "480228", "brand": "Bank of America", "type": "retail", "domain": "bankofamerica.com", "altDomains": ["bofa.com"] },
+    { "cert": 7213, "fedRssd": "476810", "brand": "Citibank", "type": "retail", "domain": "citi.com", "altDomains": ["citibank.com", "citigroup.com"] },
+    { "cert": 3511, "fedRssd": "451965", "brand": "Wells Fargo", "type": "retail", "domain": "wellsfargo.com", "altDomains": [] },
+    { "cert": 6548, "fedRssd": "504713", "brand": "U.S. Bank", "type": "retail", "domain": "usbank.com", "altDomains": [] },
+    { "cert": 4297, "fedRssd": "112837", "brand": "Capital One", "type": "retail", "domain": "capitalone.com", "altDomains": ["discover.com"] },
+    { "cert": 6384, "fedRssd": "817824", "brand": "PNC Bank", "type": "retail", "domain": "pnc.com", "altDomains": [] },
+    { "cert": 9846, "fedRssd": "852320", "brand": "Truist", "type": "retail", "domain": "truist.com", "altDomains": [] },
+    { "cert": 18409, "fedRssd": "497404", "brand": "TD Bank", "type": "retail", "domain": "td.com", "altDomains": ["tdbank.com"] },
+    { "cert": 6672, "fedRssd": "723112", "brand": "Fifth Third Bank", "type": "retail", "domain": "53.com", "altDomains": [] },
+    { "cert": 6560, "fedRssd": "12311", "brand": "Huntington Bank", "type": "retail", "domain": "huntington.com", "altDomains": [] },
+    { "cert": 16571, "fedRssd": "75633", "brand": "BMO Bank", "type": "retail", "domain": "bmo.com", "altDomains": ["bmoharris.com"] },
+    { "cert": 11063, "fedRssd": "491224", "brand": "First Citizens Bank", "type": "retail", "domain": "firstcitizens.com", "altDomains": [] },
+    { "cert": 57957, "fedRssd": "3303298", "brand": "Citizens Bank", "type": "retail", "domain": "citizensbank.com", "altDomains": [] },
+    { "cert": 588, "fedRssd": "501105", "brand": "M&T Bank", "type": "retail", "domain": "mtb.com", "altDomains": [] },
+    { "cert": 17534, "fedRssd": "280110", "brand": "KeyBank", "type": "retail", "domain": "key.com", "altDomains": [] },
+    { "cert": 12368, "fedRssd": "233031", "brand": "Regions Bank", "type": "retail", "domain": "regions.com", "altDomains": [] },
+    { "cert": 29950, "fedRssd": "722777", "brand": "Santander Bank", "type": "retail", "domain": "santanderbank.com", "altDomains": ["santander.com"] },
+    { "cert": 33124, "fedRssd": "2182786", "brand": "Marcus by Goldman Sachs", "type": "online", "domain": "marcus.com", "altDomains": ["goldmansachs.com", "gs.com"] },
+    { "cert": 57450, "fedRssd": "3150447", "brand": "Charles Schwab Bank", "type": "online", "domain": "schwab.com", "altDomains": ["schwabbank.com"] },
+    { "cert": 27471, "fedRssd": "1394676", "brand": "American Express National Bank", "type": "online", "domain": "americanexpress.com", "altDomains": ["amex.com"] },
+    { "cert": 57803, "fedRssd": "3284070", "brand": "Ally Bank", "type": "online", "domain": "ally.com", "altDomains": [] },
+    { "cert": 27314, "fedRssd": "1216022", "brand": "Synchrony Bank", "type": "online", "domain": "synchronybank.com", "altDomains": ["synchrony.com"] },
+    { "cert": 32188, "fedRssd": "619877", "brand": "USAA Federal Savings Bank", "type": "online", "domain": "usaa.com", "altDomains": [] },
+    { "cert": 26881, "fedRssd": "962966", "brand": "SoFi Bank", "type": "online", "domain": "sofi.com", "altDomains": [] },
+    { "cert": 57203, "fedRssd": "2980209", "brand": "Barclays US", "type": "online", "domain": "barclaysus.com", "altDomains": ["barclays.com"] }
+  ]
+}

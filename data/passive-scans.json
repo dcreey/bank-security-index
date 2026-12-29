@@ -1,0 +1,2566 @@
+{
+  "schemaVersion": "1.0.0",
+  "scannedAt": "2026-12-29T15:21:41.975Z",
+  "scannedDate": "2026-12-29",
+  "methodologyNote": "Strictly passive public checks only: public DNS records, passive TLS handshake on port 443, public homepage HTTPS redirect and response headers, and RFC /.well-known/ files. Never probes login forms, credentials, or private portals.",
+  "banks": {
+    "588": {
+      "cert": 588,
+      "domain": "mtb.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:%{ir}.%{v}.%{d}.spf.has.pphosted.com ~all",
+          "mechanism": "softfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; fo=1; rua=mailto:dmarc_rua@emaildefense.proofpoint.com; ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com;",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1;l=https://vmc.digicert.com/057982b5-52a5-4a4a-a72d-63c346d43454.svg;a=https://vmc.digicert.com/057982b5-52a5-4a4a-a72d-63c346d43454.pem",
+          "hasLogo": true,
+          "hasAuthority": true
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.mtb.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_128_GCM_SHA256",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.mtb.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 31536000,
+            "includeSubDomains": true,
+            "preload": true,
+            "raw": "max-age=31536000; includeSubdomains; preload"
+          },
+          "hasCsp": true,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": true,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": "nosniff, nosniff",
+          "referrerPolicy": "strict-origin-when-cross-origin",
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 404,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "628": {
+      "cert": 628,
+      "domain": "chase.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:tpo.chase.com exists:%{i}.spf.chase.com exists:%{i}.spf.hc4673-96.iphmx.com exists:%{i}.spf.hc4698-8.iphmx.com -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; pct=100; rua=mailto:d@rua.agari.com; ruf=mailto:d@ruf.agari.com;",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1;l=https://vmc.digicert.com/56fc8a64-c1ec-48b1-9f70-ae068ebbe8d0.svg;a=https://vmc.digicert.com/56fc8a64-c1ec-48b1-9f70-ae068ebbe8d0.pem",
+          "hasLogo": true,
+          "hasAuthority": true
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": true,
+          "issuers": [
+            "entrust.net",
+            "digicert.com"
+          ]
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.chase.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.chase.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 31536000,
+            "includeSubDomains": false,
+            "preload": false,
+            "raw": "max-age=31536000"
+          },
+          "hasCsp": true,
+          "hasFrameProtection": true,
+          "hasNosniff": false,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": null,
+          "referrerPolicy": null,
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 404,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "3510": {
+      "cert": 3510,
+      "domain": "bankofamerica.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 ip4:171.161.41.178 ip4:171.159.227.167 ip4:171.161.147.155 include:spf-0000ec15.pphosted.com ~all",
+          "mechanism": "softfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; fo=1; rua=mailto:auth.report_ns@bankofamerica.com; ruf=mailto:bankofamerica@ruf.agari.com",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1; l=https://vmc.digicert.com/f0350c6b-c0e3-401c-b41b-500c66430c28.svg; a=https://vmc.digicert.com/f0350c6b-c0e3-401c-b41b-500c66430c28.pem",
+          "hasLogo": true,
+          "hasAuthority": true
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": true,
+          "issuers": [
+            "ssl.com",
+            "amazon.com",
+            "pki.goog",
+            "digicert.com",
+            "thaidigitalid.com",
+            "sectigo.com"
+          ]
+        },
+        "dnssec": {
+          "validated": true,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.bankofamerica.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.bankofamerica.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 31536000,
+            "includeSubDomains": true,
+            "preload": false,
+            "raw": "max-age=31536000; includeSubDomains"
+          },
+          "hasCsp": true,
+          "hasFrameProtection": true,
+          "hasNosniff": false,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": null,
+          "referrerPolicy": null,
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 404,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "3511": {
+      "cert": 3511,
+      "domain": "wellsfargo.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:%{ir}.%{v}.%{d}.spf.has.pphosted.com ~all",
+          "mechanism": "softfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; fo=1; rua=mailto:dmarc_rua@emaildefense.proofpoint.com,mailto:tn1d3s4FQU@dmarc.inboxmonster.com; ruf=mailto:dmarc-ruf@wellsfargo.com;",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1;l=https://vmc.digicert.com/b708cb37-d48f-49f9-b2b0-31d535685a66.svg;a=https://vmc.digicert.com/b708cb37-d48f-49f9-b2b0-31d535685a66.pem",
+          "hasLogo": true,
+          "hasAuthority": true
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.wellsfargo.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.wellsfargo.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 31536000,
+            "includeSubDomains": true,
+            "preload": false,
+            "raw": "max-age=31536000 ; includeSubDomains"
+          },
+          "hasCsp": true,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": "nosniff",
+          "referrerPolicy": null,
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 404,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "4297": {
+      "cert": 4297,
+      "domain": "capitalone.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 ip4:148.163.151.254 ip4:148.163.155.198 ip4:148.163.137.70 ip4:148.163.133.70 ip4:205.220.175.235 ip4:205.220.163.236 ip4:27.126.144.0/21 ip4:64.106.247.198 ip4:66.70.7.91 ip4:68.233.76.14 ip4:97.107.118.192/26 ip4:63.150.74.35 include:gspf.capitalone.com include:gspf2.capitalone.com include:spf1.capitalone.com include:spf2.capitalone.com include:mir.capitalone.com include:sf.capitalone.com include:sf2.capitalone.com ~all",
+          "mechanism": "softfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; fo=1; ri=3600; rua=mailto:capital-one@rua.agari.com; ruf=mailto:capital-one@ruf.agari.com",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1;l=https://ecm.capitalone.com/Messaging/assets/nonbau/C1_Core_NG_RGB_R.svg;a=https://ecm.capitalone.com/Messaging/assets/nonbau/capital_one_financial_corporation_04192024.pem",
+          "hasLogo": true,
+          "hasAuthority": true
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": true,
+          "issuers": [
+            "entrust.net",
+            "digicert.com",
+            "sectigo.com",
+            "amazon.com"
+          ]
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.capitalone.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.capitalone.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 31536000,
+            "includeSubDomains": true,
+            "preload": false,
+            "raw": "max-age=31536000; includeSubDomains"
+          },
+          "hasCsp": false,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": true,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": "nosniff",
+          "referrerPolicy": "strict-origin-when-cross-origin",
+          "cspPresent": false
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 404,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "6384": {
+      "cert": 6384,
+      "domain": "pnc.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:%{ir}.%{v}.%{d}.spf.has.pphosted.com -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; fo=1; rua=mailto:dmarc_rua@emaildefense.proofpoint.com; ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": false,
+          "record": null,
+          "hasLogo": false,
+          "hasAuthority": false
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 302,
+        "httpRedirectsToHttps": false,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.pnc.com/en/personal-banking.html",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.pnc.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 31536000,
+            "includeSubDomains": false,
+            "preload": false,
+            "raw": "max-age=31536000"
+          },
+          "hasCsp": true,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": "nosniff",
+          "referrerPolicy": null,
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": true,
+          "valid": false,
+          "expired": false,
+          "malformedExpires": true,
+          "contacts": [
+            "mailto:ResponsibleDisclosure@pnc.com"
+          ],
+          "expires": "12-31-2027T17:00:00.000Z",
+          "policy": "https://www.pnc.com/en/security-privacy/responsible-disclosure-program.html",
+          "canonical": null,
+          "hasEncryption": false,
+          "url": "https://www.pnc.com/.well-known/security.txt"
+        },
+        "changePassword": {
+          "present": false,
+          "status": 404,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "6548": {
+      "cert": 6548,
+      "domain": "usbank.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 ip4:170.135.101.26 ip4:170.135.101.27 ip4:170.135.101.30 ip4:170.135.101.31 ip4:170.135.101.34 ip4:170.135.101.35 ip4:170.135.101.36 ip4:170.135.101.37 ip4:170.135.101.38 ip4:170.135.185.118 ip4:170.135.185.38 ip4:170.135.186.26 ip4:170.135.148.24 ip4:170.135.185.42 ip4:170.135.185.27 ip4:170.135.185.31 ip4:170.135.179.24 ip4:170.135.179.28 ip4:170.135.179.33 ip4:170.135.179.35 ip4:170.135.179.36 ip4:62.17.112.74 ip4:62.17.112.78 ip4:195.137.205.11 ip4:195.137.205.12 ip4:62.17.112.115 ip4:62.134.193.197 ip4:62.134.193.198 ip4:62.134.193.206 ip4:204.137.43.7 ip4:204.137.43.8 ip4:204.137.43.9 ip4:204.137.47.8 ip4:204.137.47.9 ip4:204.137.47.15 ip4:195.137.205.13 include:vspf.usbank.com -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1;p=reject;rua=mailto:us-bank@rua.agari.com;ruf=mailto:us-bank@ruf.agari.com;fo=1",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": false,
+          "record": null,
+          "hasLogo": false,
+          "hasAuthority": false
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": true,
+          "issuers": [
+            "digicert.com; account=34598d5fd7c7c32362dbd871f3557ebac0d69f11f52eca62212aa083919dd593",
+            "entrust.net",
+            ";"
+          ]
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": null,
+        "httpRedirectsToHttps": null,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.usbank.com/index.html",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.usbank.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": false,
+            "maxAge": 0,
+            "includeSubDomains": false,
+            "preload": false,
+            "raw": null
+          },
+          "hasCsp": true,
+          "hasFrameProtection": false,
+          "hasNosniff": true,
+          "hasReferrerPolicy": true,
+          "xFrameOptions": null,
+          "xContentTypeOptions": "nosniff",
+          "referrerPolicy": "no-referrer-when-downgrade",
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 404,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "6560": {
+      "cert": 6560,
+      "domain": "huntington.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 mx mx:huntington-bank.com mx:huntington-bank.co mx:huntington-bank.biz mx:test.huntington.com exists:%{i}.spf.hc2801-3.iphmx.com include:spf.protection.outlook.com -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; sp=reject; fo=1; rua=mailto:qp4cgiet@ag.dmarcian.com,mailto:dmarc.aggre@huntington.com; ruf=mailto:qp4cgiet@fr.dmarcian.com,mailto:dmarc.foren@huntington.com",
+          "policy": "reject",
+          "subdomainPolicy": "reject",
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1;l=https://bimi.trust-provider.com/3474662848/current/logo.svg;a=https://bimi.trust-provider.com/3474662848/current/cert.pem",
+          "hasLogo": true,
+          "hasAuthority": true
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 403,
+        "httpRedirectsToHttps": false,
+        "httpsStatus": 403,
+        "httpsUrl": "https://www.huntington.com/",
+        "headersObserved": false,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.huntington.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": false,
+            "maxAge": 0,
+            "includeSubDomains": false,
+            "preload": false,
+            "raw": null
+          },
+          "hasCsp": false,
+          "hasFrameProtection": false,
+          "hasNosniff": false,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": null,
+          "xContentTypeOptions": null,
+          "referrerPolicy": null,
+          "cspPresent": false
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 403,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 403
+        }
+      }
+    },
+    "6672": {
+      "cert": 6672,
+      "domain": "53.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 mx include:spf.53.com include:spf2.53.com -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; sp=reject; fo=1; pct=100; ri=3600; rua=mailto:DMARC-Reports@53.com; ruf=mailto:DMARC-Reports@53.com",
+          "policy": "reject",
+          "subdomainPolicy": "reject",
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1;l=https://www.53.com/content/dam/fifth-third/brand/icons/53_bimi_logo_01.svg;",
+          "hasLogo": true,
+          "hasAuthority": false
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.53.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_128_GCM_SHA256",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.53.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": false,
+            "maxAge": 0,
+            "includeSubDomains": false,
+            "preload": false,
+            "raw": null
+          },
+          "hasCsp": false,
+          "hasFrameProtection": false,
+          "hasNosniff": false,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": null,
+          "xContentTypeOptions": null,
+          "referrerPolicy": null,
+          "cspPresent": false
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": true,
+          "status": 302,
+          "location": "/index.html.well-known/change-password"
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 200
+        }
+      }
+    },
+    "7213": {
+      "cert": 7213,
+      "domain": "citi.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 a:1._spf.citigroup.com a:2._spf.citigroup.com a:mailir.citi.com include:spf-00123c01.pphosted.com include:_spf.lwo.locaweb.com.br redirect=ext1._spf.citigroup.com",
+          "mechanism": "redirect",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; rua=mailto:dmarc_rua@emaildefense.proofpoint.com,mailto:dmarc.reports.rua@citi.com",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": false,
+          "record": null,
+          "hasLogo": false,
+          "hasAuthority": false
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": true,
+          "issuers": [
+            "digicert.com",
+            ";",
+            "globalsign.com"
+          ]
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.citi.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.2",
+          "cipher": "ECDHE-RSA-AES256-GCM-SHA384",
+          "keyExchange": "X25519, 253 bits",
+          "postQuantum": false,
+          "method": "openssl",
+          "host": "www.citi.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 63072000,
+            "includeSubDomains": true,
+            "preload": false,
+            "raw": "max-age=63072000; includeSubDomains"
+          },
+          "hasCsp": true,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": true,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": "nosniff",
+          "referrerPolicy": "no-referrer, strict-origin-when-cross-origin",
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 404,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "9846": {
+      "cert": 9846,
+      "domain": "truist.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:guard.truist.com -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1;p=reject;fo=1;rua=mailto:dmarc_rua@emaildefense.proofpoint.com;ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": false,
+          "record": null,
+          "hasLogo": false,
+          "hasAuthority": false
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": true,
+          "issuers": [
+            "amazon.com",
+            "digicert.com",
+            "entrust.net",
+            "sectigo.com"
+          ]
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.truist.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_128_GCM_SHA256",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.truist.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 63072000,
+            "includeSubDomains": true,
+            "preload": false,
+            "raw": "max-age=63072000; includeSubdomains;"
+          },
+          "hasCsp": true,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": "nosniff",
+          "referrerPolicy": null,
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 404,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "11063": {
+      "cert": 11063,
+      "domain": "firstcitizens.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:%{ir}.%{v}.%{d}.spf.has.pphosted.com ~all",
+          "mechanism": "softfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; fo=1; rua=mailto:dmarc_rua@emaildefense.proofpoint.com; ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com;",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": false,
+          "record": null,
+          "hasLogo": false,
+          "hasAuthority": false
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": true,
+          "issuers": [
+            "digicert.com"
+          ]
+        },
+        "dnssec": {
+          "validated": true,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.firstcitizens.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.firstcitizens.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 31536000,
+            "includeSubDomains": true,
+            "preload": false,
+            "raw": "max-age=31536000; includeSubDomains"
+          },
+          "hasCsp": true,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": true,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": "nosniff",
+          "referrerPolicy": "strict-origin-when-cross-origin",
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": true,
+          "valid": true,
+          "expired": false,
+          "malformedExpires": false,
+          "contacts": [
+            "https://firstcitizensbank.responsibledisclosure.com"
+          ],
+          "expires": "2029-01-14T19:00:00.000Z",
+          "policy": "https://firstcitizensbank.responsibledisclosure.com",
+          "canonical": null,
+          "hasEncryption": false,
+          "url": "https://www.firstcitizens.com/.well-known/security.txt"
+        },
+        "changePassword": {
+          "present": false,
+          "status": 403,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 403
+        }
+      }
+    },
+    "12368": {
+      "cert": 12368,
+      "domain": "regions.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:%{ir}.%{v}.%{d}.spf.has.pphosted.com -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; fo=1; rua=mailto:dmarc_rua@emaildefense.proofpoint.com; ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": false,
+          "record": null,
+          "hasLogo": false,
+          "hasAuthority": false
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": true,
+          "issuers": [
+            "pki.goog",
+            "sectigo.com",
+            ";"
+          ]
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.regions.com/personal-banking",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_128_GCM_SHA256",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.regions.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": false,
+            "maxAge": 0,
+            "includeSubDomains": false,
+            "preload": false,
+            "raw": null
+          },
+          "hasCsp": false,
+          "hasFrameProtection": false,
+          "hasNosniff": false,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": null,
+          "xContentTypeOptions": null,
+          "referrerPolicy": null,
+          "cspPresent": false
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": true,
+          "status": 200,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 200
+        }
+      }
+    },
+    "16571": {
+      "cert": 16571,
+      "domain": "bmo.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 ip4:198.96.176.0/21 include:spf-00277d01.pphosted.com include:spf-00277d03.pphosted.com include:amail.bmo.com ~all",
+          "mechanism": "softfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; fo=1; rua=mailto:dmarc_rua@emaildefense.proofpoint.com; ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": false,
+          "record": null,
+          "hasLogo": false,
+          "hasAuthority": false
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": null,
+        "httpsUrl": "https://www.bmo.com/",
+        "headersObserved": false,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.bmo.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": false,
+            "maxAge": 0,
+            "includeSubDomains": false,
+            "preload": false,
+            "raw": null
+          },
+          "hasCsp": false,
+          "hasFrameProtection": false,
+          "hasNosniff": false,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": null,
+          "xContentTypeOptions": null,
+          "referrerPolicy": null,
+          "cspPresent": false
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": null,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": null
+        }
+      }
+    },
+    "17534": {
+      "cert": 17534,
+      "domain": "key.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:%{ir}.%{v}.%{d}.spf.has.pphosted.com -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1;p=reject;fo=1;rua=mailto:dmarc_rua@emaildefense.proofpoint.com;ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1; l=https://www.key.com/content/dam/kco/images/key-logo-icon-email.svg",
+          "hasLogo": true,
+          "hasAuthority": false
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": true,
+          "issuers": [
+            "amazon.com",
+            "pki.goog",
+            "digicert.com"
+          ]
+        },
+        "dnssec": {
+          "validated": true,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 403,
+        "httpRedirectsToHttps": false,
+        "httpsStatus": 403,
+        "httpsUrl": "https://www.key.com/",
+        "headersObserved": false,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.key.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 31536000,
+            "includeSubDomains": true,
+            "preload": true,
+            "raw": "max-age=31536000 ; includeSubDomains ; preload"
+          },
+          "hasCsp": false,
+          "hasFrameProtection": false,
+          "hasNosniff": false,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": null,
+          "xContentTypeOptions": null,
+          "referrerPolicy": null,
+          "cspPresent": false
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 403,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 403
+        }
+      }
+    },
+    "18409": {
+      "cert": 18409,
+      "domain": "td.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 ip4:142.205.0.0/16 ip4:23.103.224.0/19 ip4:206.191.224.0/19 ip4:40.103.0.0/16 include:spf.protection.outlook.com include:_spf.salesforce.com ip4:206.71.18.20/31 include:spf.messagelabs.com a:outbd-pstfx.customercenter.net include:spf.cashedge.com ip4:205.189.240.46 ip4:205.189.242.12 ip4:206.19.48.18 ip4:104.152.152.132/30 include:spf-00254802.pphosted.com include:spf-00254804.pphosted.com -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; sp=reject; fo=1; rua=mailto:dmarc_rua@emaildefense.proofpoint.com,mailto:td@rua.agari.com; ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com,mailto:td@ruf.agari.com",
+          "policy": "reject",
+          "subdomainPolicy": "reject",
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1;l=https://vmc.digicert.com/282361b0-e30d-44df-a20f-a40b57011dc5.svg;a=https://vmc.digicert.com/282361b0-e30d-44df-a20f-a40b57011dc5.pem",
+          "hasLogo": true,
+          "hasAuthority": true
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.td.com/us/en/personal-banking",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.td.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 63072000,
+            "includeSubDomains": true,
+            "preload": false,
+            "raw": "max-age=63072000 ; includeSubDomains"
+          },
+          "hasCsp": true,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": null,
+          "xContentTypeOptions": "nosniff",
+          "referrerPolicy": null,
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 404,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "26881": {
+      "cert": 26881,
+      "domain": "sofi.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 +mx include:%{ir}.%{v}.%{d}.spf.has.pphosted.com ~all",
+          "mechanism": "softfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; fo=1; rua=mailto:dmarc_rua@emaildefense.proofpoint.com; ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com;",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1; l=https://vmc.digicert.com/07a4888b-668a-445e-9a3b-9eea1d8764e8.svg; a=https://vmc.digicert.com/07a4888b-668a-445e-9a3b-9eea1d8764e8.pem",
+          "hasLogo": true,
+          "hasAuthority": true
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": true,
+          "issuers": [
+            "pki.goog",
+            "amazon.com",
+            "globalsign.com",
+            "godaddy.com",
+            "letsencrypt.org"
+          ]
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 403,
+        "httpsUrl": "https://www.sofi.com/",
+        "headersObserved": false,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.sofi.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 31536000,
+            "includeSubDomains": true,
+            "preload": false,
+            "raw": "max-age=31536000; includeSubDomains"
+          },
+          "hasCsp": false,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": true,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": "nosniff",
+          "referrerPolicy": "same-origin",
+          "cspPresent": false
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": true,
+          "valid": true,
+          "expired": false,
+          "malformedExpires": false,
+          "contacts": [
+            "mailto:bugbounty@sofi.org"
+          ],
+          "expires": "2027-10-31T23:59:59Z",
+          "policy": "https://hackerone.com/sofi-1",
+          "canonical": null,
+          "hasEncryption": false,
+          "url": "https://www.sofi.com/.well-known/security.txt"
+        },
+        "changePassword": {
+          "present": false,
+          "status": 404,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "27314": {
+      "cert": 27314,
+      "domain": "synchronybank.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:%{ir}.%{v}.%{d}.spf.has.pphosted.com ~all",
+          "mechanism": "softfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; rua=mailto:dmarc_rua@emaildefense.proofpoint.com; ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com; fo=1; ri=3600",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": false,
+          "record": null,
+          "hasLogo": false,
+          "hasAuthority": false
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": true,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 403,
+        "httpRedirectsToHttps": false,
+        "httpsStatus": 403,
+        "httpsUrl": "https://www.synchronybank.com/",
+        "headersObserved": false,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.synchronybank.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 31536000,
+            "includeSubDomains": true,
+            "preload": true,
+            "raw": "max-age=31536000 ; includeSubDomains ; preload"
+          },
+          "hasCsp": false,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": "deny",
+          "xContentTypeOptions": "nosniff",
+          "referrerPolicy": null,
+          "cspPresent": false
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 403,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 403
+        }
+      }
+    },
+    "27471": {
+      "cert": 27471,
+      "domain": "americanexpress.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 ip4:63.241.217.23 ip4:74.125.149.0/24 ip4:74.125.150.0/24 ip4:66.119.44.14 ip4:66.119.44.13 ip4:66.244.67.0/24 ip4:199.3.18.4 ip4:148.173.88.0/26 ip4:148.173.96.128/26 -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1;p=reject;fo=1;rua=mailto:dmarc_agg@auth.returnpath.net;ruf=mailto:dmarc_afrf@auth.returnpath.net",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1; l=https://www.aexp-static.com/cdaas/one/statics/@americanexpress/static-assets/2.32.1/package/dist/bimi/american_express_company.svg; a=https://www.aexp-static.com/cdaas/dls/static/bimi/american_express_company.pem",
+          "hasLogo": true,
+          "hasAuthority": true
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.americanexpress.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.americanexpress.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 63072000,
+            "includeSubDomains": true,
+            "preload": false,
+            "raw": "max-age=63072000; includeSubDomains, max-age=31536000; includeSubDomains"
+          },
+          "hasCsp": true,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": true,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": "nosniff, nosniff",
+          "referrerPolicy": "no-referrer",
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": null,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": null
+        }
+      }
+    },
+    "29950": {
+      "cert": 29950,
+      "domain": "santanderbank.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 ip4:192.254.121.106 ip4:192.254.121.110 -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; fo=1; ri=3600; rua=mailto:santander@rua.dmp.cisco.com; ruf=mailto:santander@ruf.dmp.cisco.com",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": false,
+          "record": null,
+          "hasLogo": false,
+          "hasAuthority": false
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.santanderbank.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.santanderbank.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 31536000,
+            "includeSubDomains": true,
+            "preload": false,
+            "raw": "max-age=31536000 ; includeSubDomains"
+          },
+          "hasCsp": true,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": null,
+          "xContentTypeOptions": "nosniff",
+          "referrerPolicy": null,
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 404,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "32188": {
+      "cert": 32188,
+      "domain": "usaa.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:%{ir}.%{v}.%{d}.spf.has.pphosted.com -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; fo=1; rua=mailto:dmarc_agg@auth.returnpath.net; ruf=mailto:dmarc_afrf@auth.returnpath.net",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1; l=https://externalconnect.usaa.com/externalconnect/usaa_bimi_2027.svg; a=https://externalconnect.usaa.com/externalconnect/usaa-vmc.pem",
+          "hasLogo": true,
+          "hasAuthority": true
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": true,
+          "issuers": [
+            "digicert.com"
+          ]
+        },
+        "dnssec": {
+          "validated": true,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": null,
+        "httpRedirectsToHttps": null,
+        "httpsStatus": null,
+        "httpsUrl": "https://www.usaa.com/",
+        "headersObserved": false,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.usaa.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": false,
+            "maxAge": 0,
+            "includeSubDomains": false,
+            "preload": false,
+            "raw": null
+          },
+          "hasCsp": false,
+          "hasFrameProtection": false,
+          "hasNosniff": false,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": null,
+          "xContentTypeOptions": null,
+          "referrerPolicy": null,
+          "cspPresent": false
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": null,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": null
+        }
+      }
+    },
+    "33124": {
+      "cert": 33124,
+      "domain": "marcus.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 a mx include:_spf.gs.com ~all",
+          "mechanism": "softfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; rua=mailto:dmarc_rua@emaildefense.proofpoint.com,mailto:gs-dmarc-marcus-aggregate@marcus.com; ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com,mailto:gs-dmarc-marcus-forensic@marcus.com; fo=1",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1;l=https://vmc.digicert.com/546bec39-bd9e-48f8-9f35-f9ec85993c39.svg;a=https://vmc.digicert.com/546bec39-bd9e-48f8-9f35-f9ec85993c39.pem",
+          "hasLogo": true,
+          "hasAuthority": true
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 403,
+        "httpsUrl": "https://www.marcus.com/",
+        "headersObserved": false,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.marcus.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": false,
+            "maxAge": 0,
+            "includeSubDomains": false,
+            "preload": false,
+            "raw": null
+          },
+          "hasCsp": false,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": true,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": "nosniff",
+          "referrerPolicy": "same-origin",
+          "cspPresent": false
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 404,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "57203": {
+      "cert": 57203,
+      "domain": "barclaysus.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:%{ir}.%{v}.%{d}.spf.has.pphosted.com -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; fo=1; rua=mailto:dmarc_rua@emaildefense.proofpoint.com; ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": false,
+          "record": null,
+          "hasLogo": false,
+          "hasAuthority": false
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://cards.barclaycardus.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.barclaysus.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 63072000,
+            "includeSubDomains": true,
+            "preload": false,
+            "raw": "max-age=63072000 ; includeSubDomains"
+          },
+          "hasCsp": true,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": "nosniff",
+          "referrerPolicy": null,
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": true,
+          "status": 302,
+          "location": "https://cards.barclaycardus.com/.well-known/change-password"
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 404
+        }
+      }
+    },
+    "57450": {
+      "cert": 57450,
+      "domain": "schwab.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:%{ir}.%{v}.%{d}.spf.has.pphosted.com -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; rua=mailto:dmarc_rua@emaildefense.proofpoint.com; ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com;fo=1",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": false,
+          "record": null,
+          "hasLogo": false,
+          "hasAuthority": false
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.schwab.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.schwab.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": false,
+            "maxAge": 0,
+            "includeSubDomains": false,
+            "preload": false,
+            "raw": null
+          },
+          "hasCsp": false,
+          "hasFrameProtection": false,
+          "hasNosniff": false,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": null,
+          "xContentTypeOptions": null,
+          "referrerPolicy": null,
+          "cspPresent": false
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": true,
+          "status": 200,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 200
+        }
+      }
+    },
+    "57803": {
+      "cert": 57803,
+      "domain": "ally.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:%{ir}.%{v}.%{d}.spf.has.pphosted.com ~all",
+          "mechanism": "softfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; fo=1; rua=mailto:dmarc_rua@emaildefense.proofpoint.com; ruf=mailto:dmarc_ruf@emaildefense.proofpoint.com;",
+          "policy": "reject",
+          "subdomainPolicy": null,
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1; l=https://vmc.digicert.com/fa91f051-70d4-4bca-b46f-c6beede03a39.svg; a=https://vmc.digicert.com/fa91f051-70d4-4bca-b46f-c6beede03a39.pem",
+          "hasLogo": true,
+          "hasAuthority": true
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": false,
+          "issuers": []
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 301,
+        "httpRedirectsToHttps": true,
+        "httpsStatus": 200,
+        "httpsUrl": "https://www.ally.com/",
+        "headersObserved": true,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.ally.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 31536000,
+            "includeSubDomains": true,
+            "preload": false,
+            "raw": "max-age=31536000 ; includeSubDomains"
+          },
+          "hasCsp": true,
+          "hasFrameProtection": true,
+          "hasNosniff": true,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": "SAMEORIGIN",
+          "xContentTypeOptions": "nosniff, nosniff",
+          "referrerPolicy": null,
+          "cspPresent": true
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 403,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 403
+        }
+      }
+    },
+    "57957": {
+      "cert": 57957,
+      "domain": "citizensbank.com",
+      "scannedDate": "2026-12-29",
+      "dns": {
+        "spf": {
+          "present": true,
+          "record": "v=spf1 include:_cfgspf.citizensbank.com include:spf.protection.outlook.com -all",
+          "mechanism": "hardfail",
+          "duplicateCount": 1
+        },
+        "dmarc": {
+          "present": true,
+          "record": "v=DMARC1; p=reject; sp=reject; fo=1; ri=3600; rua=mailto:citizens@rua.agari.com; ruf=mailto:citizens@ruf.agari.com",
+          "policy": "reject",
+          "subdomainPolicy": "reject",
+          "pct": 100,
+          "hasRua": true
+        },
+        "bimi": {
+          "present": true,
+          "record": "v=BIMI1; l=https://vmc.digicert.com/99f66ce7-25bb-4a22-829b-c23e7a00b747.svg; a=https://vmc.digicert.com/99f66ce7-25bb-4a22-829b-c23e7a00b747.pem",
+          "hasLogo": true,
+          "hasAuthority": true
+        },
+        "mtaSts": {
+          "present": false,
+          "dnsPresent": false,
+          "mode": "missing",
+          "maxAge": null,
+          "record": null
+        },
+        "caa": {
+          "present": true,
+          "issuers": [
+            "sectigo.com",
+            "letsencrypt.org",
+            "ssl.com",
+            "amazontrust.com",
+            "pki.goog",
+            "digicert.com"
+          ]
+        },
+        "dnssec": {
+          "validated": false,
+          "status": 0
+        }
+      },
+      "web": {
+        "httpStatus": 403,
+        "httpRedirectsToHttps": false,
+        "httpsStatus": 403,
+        "httpsUrl": "https://www.citizensbank.com/",
+        "headersObserved": false,
+        "tls": {
+          "protocol": "TLSv1.3",
+          "cipher": "TLS_AES_256_GCM_SHA384",
+          "keyExchange": "X25519MLKEM768",
+          "postQuantum": true,
+          "method": "openssl",
+          "host": "www.citizensbank.com"
+        },
+        "headers": {
+          "hsts": {
+            "present": true,
+            "maxAge": 15768000,
+            "includeSubDomains": false,
+            "preload": false,
+            "raw": "max-age=15768000"
+          },
+          "hasCsp": false,
+          "hasFrameProtection": false,
+          "hasNosniff": false,
+          "hasReferrerPolicy": false,
+          "xFrameOptions": null,
+          "xContentTypeOptions": null,
+          "referrerPolicy": null,
+          "cspPresent": false
+        }
+      },
+      "wellKnown": {
+        "securityTxt": {
+          "present": false,
+          "valid": false,
+          "expired": false,
+          "contacts": [],
+          "expires": null,
+          "policy": null,
+          "canonical": null,
+          "hasEncryption": false,
+          "url": null
+        },
+        "changePassword": {
+          "present": false,
+          "status": 403,
+          "location": null
+        },
+        "passkeyEndpoints": {
+          "present": false,
+          "status": 403
+        }
+      }
+    }
+  }
+}

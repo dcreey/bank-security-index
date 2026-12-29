@@ -1,0 +1,59 @@
+# Checks every pull request and push to main: syntax, unit tests (scoring, weakest-link caps, schema, evidence integrity),
+# JSON parsing, static site build, fast browser smoke tests, and the lab's 375px phone check (rule 24).
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Syntax
+        run: npm run check
+      - name: Tests
+        run: npm test
+      - name: JSON parses
+        run: git ls-files '*.json' | xargs -I{} node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' {}
+      - name: Build
+        run: sh build.sh && test -f dist/index.html && test -f dist/data/index.json && test -f dist/sitemap.xml
+
+  smoke:
+    name: Smoke tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build and run browser smoke tests
+        run: sh build.sh && npm run test:smoke
+
+  phone:
+    name: Every page fits a phone
+    permissions:
+      contents: 'read'
+    uses: 'dcreey/useful-ai-lab/.github/workflows/lab-site-checks.yml@7d1fd44073e969cd131110309c99fb083c4270c6' # v1.1.0
+    with:
+      build: 'sh build.sh'
+      folder: 'dist'
+      pages: '/ /?tab=methodology /?tab=contribute /?bank=628'

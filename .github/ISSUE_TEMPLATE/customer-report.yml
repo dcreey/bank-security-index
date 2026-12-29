@@ -1,0 +1,63 @@
+name: Account-holder control report (Tier 3)
+description: Report a behind-the-login security control (such as disabling SMS fallback or locking down outbound transfers).
+title: "[Customer Report] "
+labels: ["customer-report", "tier-3"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Privacy warning:** Never post your account number, full name, phone number, email address, balances, or transaction details.
+        Redact all personal information from any screenshots before attaching them.
+        Tier 3 reports are reviewed by a maintainer before publication and stay clearly labeled as account-holder verified evidence.
+  - type: input
+    id: bank
+    attributes:
+      label: Bank name and FDIC CERT number
+      placeholder: "e.g., Chase (FDIC CERT 628)"
+    validations:
+      required: true
+  - type: dropdown
+    id: control
+    attributes:
+      label: Behind-the-login control tested
+      options:
+        - Can disable SMS / voice / email OTP fallback completely
+        - Supports multiple passkeys or hardware security keys
+        - Can disable KBA security questions for account recovery
+        - Outbound transfer / wire / Zelle lockdown or custom daily limit
+        - Real-time security alerts for login / new payee / large transfer
+        - Account / card freeze and active session revocation
+        - Connected third-party app (OAuth / open banking) revocation portal
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Observed behavior
+      options:
+        - Supported and enforceable (no weak fallback remained)
+        - Partially supported (e.g., mobile app or recovery still forced SMS)
+        - Not supported / could not be disabled
+    validations:
+      required: true
+  - type: input
+    id: date_tested
+    attributes:
+      label: Date tested (YYYY-MM-DD)
+      placeholder: "2026-12-29"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Step-by-step navigation and what you observed
+      description: List the menu path (web or mobile app) and exact options shown. Include redacted screenshots if available.
+    validations:
+      required: true
+  - type: checkboxes
+    id: redaction
+    attributes:
+      label: Privacy confirmation
+      options:
+        - label: I confirm this report and any screenshots contain no personal or account-identifying information.
+          required: true
