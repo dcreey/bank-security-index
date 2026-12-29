@@ -86,9 +86,56 @@ function runAudit() {
     }
   }
 
+  // 6. Cross-source reconciliation & disagreement checks across open repos and passive scans
+  const reconciliation = {
+    hstsPreloadDomain: 0,
+    hstsPreloadTld: 0,
+    hstsPreloadRescuedWaf: 0,
+    hstsPreloadMissingLiveHeader: [],
+    passkeysDashlaneOnly: [],
+    passkeysDirOnly: [],
+    secTxtVdpMissingDisclose: [],
+    twofaU2fWithoutPasskeys: []
+  };
+  const seenDomains = new Set();
+  for (const b of roster.banks) {
+    const fb = feeds.banks[String(b.cert)] || {};
+    const sc = (scans.domains && scans.domains[b.domain]) || null;
+    if (fb.hstsPreload && fb.hstsPreload.preloaded) {
+      if (fb.hstsPreload.scope === 'domain') reconciliation.hstsPreloadDomain++;
+      else reconciliation.hstsPreloadTld++;
+      if (sc && !sc.web.headersObserved && !sc.web.headers.hsts.present) reconciliation.hstsPreloadRescuedWaf++;
+    }
+    if (seenDomains.has(b.domain)) continue;
+    seenDomains.add(b.domain);
+
+    // Explicit domain preload vs live 200 omitting HSTS
+    if (fb.hstsPreload && fb.hstsPreload.scope === 'domain' && sc && sc.web.headersObserved && !sc.web.headers.hsts.present) {
+      reconciliation.hstsPreloadMissingLiveHeader.push(`${b.brand} (${b.domain})`);
+    }
+    // Passkeys Directory vs Dashlane Passkeys Resources
+    const pkDir = fb.passkeysDirectory;
+    const pkDirYes = Boolean(pkDir && ((pkDir.passwordless && pkDir.passwordless !== 'unsupported') || (pkDir.mfa && pkDir.mfa !== 'unsupported')));
+    const dashYes = Boolean(fb.dashlanePasskeys && fb.dashlanePasskeys.listed);
+    if (dashYes && !pkDirYes) reconciliation.passkeysDashlaneOnly.push(`${b.brand} (${b.domain})`);
+    if (pkDirYes && !dashYes) reconciliation.passkeysDirOnly.push(`${b.brand} (${b.domain})`);
+
+    // 2FA Directory u2f vs Passkeys Directory
+    const hasU2f = Boolean(fb.twofaDirectory && Array.isArray(fb.twofaDirectory.methods) && fb.twofaDirectory.methods.includes('u2f'));
+    if (hasU2f && !pkDirYes) reconciliation.twofaU2fWithoutPasskeys.push(`${b.brand} (${b.domain})`);
+
+    // security.txt with Policy or bounty platform contact missing from disclose.io
+    const st = sc && sc.wellKnown && sc.wellKnown.securityTxt;
+    const hasSecTxtVdp = Boolean(st && st.present && (st.policy || (st.contacts || []).some((c) => /hackerone|bugcrowd|responsibledisclosure|bugbounty/i.test(c))));
+    if (hasSecTxtVdp && !fb.discloseIo) {
+      reconciliation.secTxtVdpMissingDisclose.push(`${b.brand} (${b.domain})`);
+    }
+  }
+
   return {
     failures,
     warnings,
+    reconciliation,
     metrics: {
       bankCount: banks.length,
       uniqueDomains: nDoms,
@@ -116,6 +163,8 @@ if (require.main === module) {
   const r = runAudit();
   const m = r.metrics;
   const s = m.stats;
+  const rec = r.reconciliation;
+  const sample = (arr) => arr.length ? ` (${arr.slice(0, 6).join(', ')}${arr.length > 6 ? `, +${arr.length - 6} more` : ''})` : '';
   if (MD) {
     const lines = [
       `## Weekly passive refresh (${m.scannedDate})`,
@@ -123,8 +172,15 @@ if (require.main === module) {
       `- **Active FDIC banks:** ${m.bankCount.toLocaleString('en-US')} (${m.uniqueDomains.toLocaleString('en-US')} unique domains)`,
       `- **Passive scan health:** TLS connected ${m.tlsConnected}/${m.uniqueDomains} (${m.tlsConnectedPct}%, ${m.tlsCertErrs} cert errors, ${m.tlsTimeouts} timeouts) · SPF observed ${m.spfPresent}/${m.uniqueDomains} (${m.spfPresentPct}%) · DNSSEC answered ${m.dnssecAnswered}/${m.uniqueDomains} (${m.dnssecAnsweredPct}%) · HTTPS headers observed ${m.headersObserved}/${m.uniqueDomains} (${m.headersObservedPct}%)`,
       `- **Key national metrics:** DMARC \`p=reject\` ${s.dmarcRejectCount}/${m.bankCount} · TLS 1.3 ${s.tls13Count}/${m.bankCount} · Post-quantum ML-KEM ${s.postQuantumTlsCount}/${m.bankCount} · Valid RFC 9116 \`security.txt\` ${s.validSecurityTxtCount}/${m.bankCount} · Valid \`change-password\` ${m.chgPwdCount}/${m.uniqueDomains}`,
-      `- **Open feeds:** Passkeys/Security Key ${s.phishingResistantCount} · App/Token ${s.appOrTokenCount} · SMS-only ${s.smsOnlyCount}`,
-      `- **Audit result:** ${r.failures.length ? `FAIL (${r.failures.length} failures)` : 'PASS'}${r.warnings.length ? ` (${r.warnings.length} warnings)` : ''}`
+      `- **Open feeds:** Passkeys/Security Key ${s.phishingResistantCount} · App/Token ${s.appOrTokenCount} · SMS-only ${s.smsOnlyCount} · Chromium HSTS Preload ${rec.hstsPreloadDomain} domain + ${rec.hstsPreloadTld} \`.bank\` TLD (${rec.hstsPreloadRescuedWaf} rescued from WAF 403)`,
+      `- **Audit result:** ${r.failures.length ? `FAIL (${r.failures.length} failures)` : 'PASS'}${r.warnings.length ? ` (${r.warnings.length} warnings)` : ''}`,
+      '',
+      '### Cross-source reconciliation',
+      `- Passkeys in Dashlane only (not Passkeys Directory): **${rec.passkeysDashlaneOnly.length}**${sample(rec.passkeysDashlaneOnly)}`,
+      `- Passkeys in Passkeys Directory only (not Dashlane): **${rec.passkeysDirOnly.length}**${sample(rec.passkeysDirOnly)}`,
+      `- 2FA Directory \`u2f\` without Passkeys Directory entry: **${rec.twofaU2fWithoutPasskeys.length}**${sample(rec.twofaU2fWithoutPasskeys)}`,
+      `- \`security.txt\` VDP/bounty link not listed in disclose.io: **${rec.secTxtVdpMissingDisclose.length}**${sample(rec.secTxtVdpMissingDisclose)}`,
+      `- Explicit Chromium HSTS Preload missing live homepage HSTS header: **${rec.hstsPreloadMissingLiveHeader.length}**${sample(rec.hstsPreloadMissingLiveHeader)}`
     ];
     if (r.warnings.length) {
       lines.push('', '### Warnings', ...r.warnings.map((w) => `- ${w}`));
@@ -138,7 +194,14 @@ if (require.main === module) {
     console.log(`  TLS connected: ${m.tlsConnected}/${m.uniqueDomains} (${m.tlsConnectedPct}%) [cert errors: ${m.tlsCertErrs}, timeouts: ${m.tlsTimeouts}]`);
     console.log(`  SPF observed: ${m.spfPresent}/${m.uniqueDomains} (${m.spfPresentPct}%) | DNSSEC answered: ${m.dnssecAnswered}/${m.uniqueDomains} (${m.dnssecAnsweredPct}%)`);
     console.log(`  HTTPS headers observed: ${m.headersObserved}/${m.uniqueDomains} (${m.headersObservedPct}%)`);
+    console.log(`  Chromium HSTS Preload: ${rec.hstsPreloadDomain} explicit domain + ${rec.hstsPreloadTld} .bank TLD (rescued ${rec.hstsPreloadRescuedWaf} WAF-blocked HSTS checks)`);
     console.log(`  Valid security.txt: ${m.secTxtValid} | Valid change-password: ${m.chgPwdCount} | Shared-domain divergences: ${m.sharedDivergences}`);
+    console.log('Cross-source reconciliation:');
+    console.log(`  Dashlane-only passkeys (not in Passkeys Directory): ${rec.passkeysDashlaneOnly.length}${sample(rec.passkeysDashlaneOnly)}`);
+    console.log(`  Passkeys-Directory-only (not in Dashlane): ${rec.passkeysDirOnly.length}${sample(rec.passkeysDirOnly)}`);
+    console.log(`  2FA Directory u2f without Passkeys Directory: ${rec.twofaU2fWithoutPasskeys.length}${sample(rec.twofaU2fWithoutPasskeys)}`);
+    console.log(`  security.txt VDP missing from disclose.io: ${rec.secTxtVdpMissingDisclose.length}${sample(rec.secTxtVdpMissingDisclose)}`);
+    console.log(`  Explicit HSTS Preload missing live header: ${rec.hstsPreloadMissingLiveHeader.length}${sample(rec.hstsPreloadMissingLiveHeader)}`);
     for (const w of r.warnings) console.log(`  WARN: ${w}`);
     for (const f of r.failures) console.log(`  FAIL: ${f}`);
     console.log(r.failures.length ? `\nAudit FAILED (${r.failures.length} failure${r.failures.length === 1 ? '' : 's'}).` : '\nData audit PASSED.');

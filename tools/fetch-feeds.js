@@ -11,6 +11,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { parseChromiumHstsPreload } = require('../lib/parsers');
 
 const ROOT = path.join(__dirname, '..');
 const OVERRIDES_PATH = path.join(ROOT, 'data/overrides.json');
@@ -52,6 +53,12 @@ const SOURCES = {
     license: 'MIT',
     url: 'https://github.com/arkadiyt/bounty-targets-data',
     feedUrl: 'https://raw.githubusercontent.com/arkadiyt/bounty-targets-data/main/data/domains.txt'
+  },
+  hstsPreload: {
+    name: 'Chromium HSTS Preload List',
+    license: 'BSD-3-Clause',
+    url: 'https://hstspreload.org',
+    feedUrl: 'https://raw.githubusercontent.com/chromium/chromium/main/net/http/transport_security_state_static.json'
   }
 };
 
@@ -190,18 +197,20 @@ async function main() {
   const fetchedDate = fetchedAt.slice(0, 10);
 
   console.log('Fetching ALL active FDIC institutions and open security feeds...');
-  const [fdicRes, twofaRes, passkeysRes, dashlaneRes, discloseRes, bountyText] = await Promise.all([
+  const [fdicRes, twofaRes, passkeysRes, dashlaneRes, discloseRes, bountyText, hstsPreloadText] = await Promise.all([
     fetchAllActiveFdic(),
     fetchJson(SOURCES.twofaDirectory.feedUrl),
     fetchJson(SOURCES.passkeysDirectory.feedUrl),
     fetchJson(SOURCES.dashlanePasskeys.feedUrl),
     fetchJson(SOURCES.discloseIo.feedUrl),
-    fetchText(SOURCES.bountyTargets.feedUrl)
+    fetchText(SOURCES.bountyTargets.feedUrl),
+    fetchText(SOURCES.hstsPreload.feedUrl)
   ]);
 
   const dashlaneSet = new Set((Array.isArray(dashlaneRes) ? dashlaneRes : []).map((d) => String(d).toLowerCase()));
   const discloseIdx = buildDiscloseIndex(Array.isArray(discloseRes) ? discloseRes : []);
   const bountyIdx = buildBountyIndex(bountyText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
+  const hstsPreloadIdx = parseChromiumHstsPreload(hstsPreloadText);
 
   const rosterBanks = [];
   const feedBanks = {};
@@ -209,6 +218,8 @@ async function main() {
   let twofaCount = 0;
   let passkeyCount = 0;
   let vdpCount = 0;
+  let hstsPreloadDomainCount = 0;
+  let hstsPreloadTldCount = 0;
 
   for (const d of fdicRes.rows) {
     const cert = Number(d.CERT);
@@ -308,6 +319,16 @@ async function main() {
     if (bountyHits.length) {
       rec.bountyTargets = { matchedDomains: bountyHits, listed: true, sourceUrl: SOURCES.bountyTargets.url, fetchedDate };
     }
+    const hstsPreload = hstsPreloadIdx.lookup(domain);
+    if (hstsPreload) {
+      if (hstsPreload.scope === 'domain') hstsPreloadDomainCount++;
+      else hstsPreloadTldCount++;
+      rec.hstsPreload = {
+        ...hstsPreload,
+        sourceUrl: SOURCES.hstsPreload.url,
+        fetchedDate
+      };
+    }
     feedBanks[String(cert)] = rec;
   }
 
@@ -333,7 +354,7 @@ async function main() {
   }) + '\n');
 
   console.log(`Active FDIC banks: ${fdicRes.rows.length} | Included (with website): ${rosterBanks.length} (${uniqueDomains} unique domains, ${skippedNoDomain} without website)`);
-  console.log(`Open-feed matches: 2FA Directory=${twofaCount}, Passkeys=${passkeyCount}, VDP/Bounty=${vdpCount}`);
+  console.log(`Open-feed matches: 2FA Directory=${twofaCount}, Passkeys=${passkeyCount}, VDP/Bounty=${vdpCount}, HSTS Preload=${hstsPreloadDomainCount} domain + ${hstsPreloadTldCount} .bank TLD`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

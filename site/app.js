@@ -203,7 +203,7 @@
       sources: [
         'FDIC BankFind Suite (Public Domain), ' + DATA.feedsFetchedDate,
         '2FA Directory & Passkeys Directory (CC-BY-4.0), ' + DATA.feedsFetchedDate,
-        'disclose.io (CC0-1.0) & bounty-targets-data (MIT), ' + DATA.feedsFetchedDate,
+        'disclose.io (CC0-1.0), bounty-targets-data (MIT), & Chromium HSTS Preload List (BSD-3-Clause), ' + DATA.feedsFetchedDate,
         'Strictly passive public DNS/TLS/HTTPS/.well-known scans, ' + DATA.scannedDate
       ],
       caveats: [

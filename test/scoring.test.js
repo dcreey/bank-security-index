@@ -262,6 +262,47 @@ test('TLS certificate validation errors score as fail (Tier 1) while transient t
   assert.equal(tlsCheckTo.tier, 'unverified');
 });
 
+test('parseChromiumHstsPreload strips comments and matches exact domains and preloaded .bank TLD', () => {
+  const sample = [
+    '// Chromium HSTS Preload comment',
+    '{',
+    '  "entries": [',
+    '    // public suffix TLD',
+    '    { "name": "bank", "policy": "public-suffix", "mode": "force-https", "include_subdomains": true },',
+    '    { "name": "usaa.com", "policy": "bulk-legacy", "mode": "force-https", "include_subdomains": false },',
+    '    { "name": "pinonly.example", "policy": "custom", "include_subdomains": true }',
+    '  ]',
+    '}'
+  ].join('\n');
+  const idx = parsers.parseChromiumHstsPreload(sample);
+  assert.equal(idx.totalForceHttps, 2);
+  const tldHit = idx.lookup('vantage.bank');
+  assert.equal(tldHit.preloaded, true);
+  assert.equal(tldHit.scope, 'tld');
+  assert.equal(tldHit.includeSubDomains, true);
+  const domHit = idx.lookup('usaa.com');
+  assert.equal(domHit.preloaded, true);
+  assert.equal(domHit.scope, 'domain');
+  assert.equal(domHit.includeSubDomains, false);
+  assert.equal(idx.lookup('pinonly.example'), null);
+});
+
+test('Chromium HSTS Preload rescues WAF-blocked HSTS checks accurately (4 pts with includeSubDomains, 2 pts without)', () => {
+  const input = perfectInput();
+  input.scan.web.headersObserved = false;
+  input.scan.web.httpsStatus = 403;
+  input.scan.web.headers.hsts = { present: false, maxAge: 0, includeSubDomains: false, preload: false };
+  input.feeds.hstsPreload = { preloaded: true, matchedName: 'bank', scope: 'tld', includeSubDomains: true, sourceUrl: 'https://hstspreload.org', fetchedDate: '2026-12-29' };
+  const resTld = scoring.scoreBank(input);
+  assert.equal(resTld.areas.web.checks[2].points, 4);
+  assert.equal(resTld.areas.web.checks[2].status, 'pass');
+
+  input.feeds.hstsPreload = { preloaded: true, matchedName: 'usaa.com', scope: 'domain', includeSubDomains: false, sourceUrl: 'https://hstspreload.org', fetchedDate: '2026-12-29' };
+  const resNoSub = scoring.scoreBank(input);
+  assert.equal(resNoSub.areas.web.checks[2].points, 2);
+  assert.equal(resNoSub.areas.web.checks[2].status, 'partial');
+});
+
 // --- 3. Committed dataset integrity & policy citation rules ---
 test('validatePolicies rejects uncited non-null claims', () => {
   const bad = {
