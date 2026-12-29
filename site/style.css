@@ -553,6 +553,37 @@ blockquote.quote {
   margin: 10px 0 18px;
 }
 
+.findings-box {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--soft);
+  padding: 12px 14px;
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+
+.findings-box h2 {
+  font: 600 15px/1.3 var(--sans);
+  margin: 0 0 6px;
+}
+
+.findings-box ul {
+  margin: 6px 0 10px;
+  padding-left: 18px;
+}
+
+.findings-box li {
+  margin: 4px 0;
+}
+
+.findings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .tier-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

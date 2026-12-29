@@ -188,7 +188,7 @@
       { num: s.dmarcRejectCount.toLocaleString('en-US') + ' (' + pct(s.dmarcRejectCount) + ')', lbl: 'Enforce DMARC p=reject' },
       { num: s.postQuantumTlsCount.toLocaleString('en-US') + ' (' + pct(s.postQuantumTlsCount) + ')', lbl: 'TLS 1.3 + Post-Quantum (ML-KEM)' },
       { num: s.validSecurityTxtCount.toLocaleString('en-US') + ' (' + pct(s.validSecurityTxtCount) + ')', lbl: 'Valid RFC 9116 security.txt' },
-      { num: String(s.phishingResistantCount), lbl: 'Document passkeys / security keys' },
+      { num: String(s.phishingResistantCount), lbl: 'Passkeys / security keys (' + (s.hardwareKeyCount || 0) + ' hardware FIDO)' },
       { num: s.avgPublicHygiene + '%', lbl: 'National avg passive public hygiene (Tier 1)' }
     ];
     cards.forEach(function (c) {
@@ -197,6 +197,77 @@
         el('div', { className: 'lbl', text: c.lbl })
       ]));
     });
+  }
+
+  function renderKeyFindings() {
+    var box = document.getElementById('keyFindings');
+    if (!box || !DATA) return;
+    var s = DATA.stats;
+    var strongList = DATA.banks.filter(function (b) {
+      return b.bestFactor === 'phishing-resistant' && b.strictestEnforceableStatus === 'strong';
+    });
+    var megaStrong = strongList.filter(function (b) { return b.sizeTier === 'mega'; });
+
+    box.innerHTML = '';
+    box.hidden = false;
+
+    box.appendChild(el('h2', { text: 'Key verified findings: Security keys & weak SMS fallbacks' }));
+
+    var items = [];
+    items.push(el('li', null, [
+      el('strong', { text: megaStrong.length === 0 ? 'Zero major national U.S. retail banks ($100B+)' : (megaStrong.length + ' mega-bank' + (megaStrong.length === 1 ? '' : 's')) }),
+      megaStrong.length === 0
+        ? ' are currently verified to support FIDO2 hardware keys or passkeys with weak SMS/phone fallbacks completely disabled. Chase, Bank of America, and U.S. Bank all keep web-only passkeys or active SMS/password fallback paths.'
+        : ' verified with phishing-resistant login and weak fallbacks disabled.'
+    ]));
+
+    if (strongList.length > 0) {
+      var names = strongList.map(function (b) { return b.brand + ' (' + b.state + ')'; }).join(', ');
+      items.push(el('li', null, [
+        el('strong', { text: strongList.length + ' verified U.S. exception' + (strongList.length === 1 ? '' : 's') + ' so far: ' }),
+        names + ' publicly documents both FIDO2 hardware security keys/passkeys and a setting that fully removes SMS/voice MFA challenges.'
+      ]));
+    }
+
+    items.push(el('li', null, [
+      el('strong', { text: (s.hardwareKeyCount || 0) + ' institutions document hardware security keys (FIDO2 / YubiKey)' }),
+      ' out of ' + s.bankCount.toLocaleString('en-US') + ' total (' + s.phishingResistantCount + ' including passkeys; ' + (s.citedPolicyDomainsCount || 0) + ' domains with verbatim Tier 2 citations). Community banks and credit unions on modern platforms (such as Alkami and Jack Henry Banno) currently lead megabanks on hardware-key options—while most behind-the-login fallback settings nationwide remain unverified.'
+    ]));
+
+    box.appendChild(el('ul', null, items));
+
+    var actions = el('div', { className: 'findings-actions' });
+    actions.appendChild(el('button', {
+      type: 'button',
+      className: 'ghost small',
+      text: 'Filter: Passkeys / Security Keys (' + s.phishingResistantCount + ')',
+      onClick: function () {
+        view.tab = 'index';
+        view.factor = 'phishing-resistant';
+        view.page = 1;
+        UrlState.sync(FIELDS, view, { push: true });
+        renderAll();
+      }
+    }));
+
+    if (strongList.length > 0) {
+      var firstStrong = strongList[0];
+      actions.appendChild(el('button', {
+        type: 'button',
+        className: 'small',
+        text: 'Inspect verified FIDO + no-SMS exception (' + firstStrong.brand + ')',
+        onClick: function () {
+          view.tab = 'index';
+          view.bank = bankParamFor(firstStrong);
+          UrlState.sync(FIELDS, view, { push: true });
+          renderAll();
+          var det = document.getElementById('bankDetail');
+          if (det && det.scrollIntoView) det.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }));
+    }
+
+    box.appendChild(actions);
   }
 
   function buildIndexCopyText() {
@@ -681,6 +752,7 @@
         DATA = json;
         populateStates();
         renderStats();
+        renderKeyFindings();
         renderMethodology();
         renderTable();
         var aiHost = document.getElementById('indexAiCopy');

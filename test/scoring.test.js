@@ -236,6 +236,45 @@ test('Passkeys Directory empty entry (no passwordless/mfa) is NOT counted as pas
   assert.equal(f.passkeysListed, false);
 });
 
+test('Tier 2 authenticatorAppSupported and hardwareKeySupported prioritize strongest cited quote over weaker open feeds', () => {
+  const appOnly = scoring.deriveBestFactor(
+    { twofaDirectory: { methods: ['sms'], fetchedDate: '2026-12-29' } },
+    {
+      claims: {
+        authenticatorAppSupported: {
+          value: true,
+          tier: 'tier2_policy',
+          source: 'Official Security Guide',
+          sourceUrl: 'https://examplebank.test/mfa',
+          quote: 'Use Google Authenticator or Microsoft Authenticator.',
+          verifiedDate: '2026-12-29'
+        }
+      }
+    }
+  );
+  assert.equal(appOnly.factor, 'app-or-token');
+  assert.equal(appOnly.evidence[0].quote, 'Use Google Authenticator or Microsoft Authenticator.');
+
+  const hw = scoring.deriveBestFactor(
+    { twofaDirectory: { methods: ['sms'], fetchedDate: '2026-12-29' } },
+    {
+      claims: {
+        hardwareKeySupported: {
+          value: true,
+          tier: 'tier2_policy',
+          source: 'Official MFA Guide',
+          sourceUrl: 'https://examplebank.test/mfa',
+          quote: 'Hardware keys like YubiKey or Google Titan',
+          verifiedDate: '2026-12-29'
+        }
+      }
+    }
+  );
+  assert.equal(hw.factor, 'phishing-resistant');
+  assert.equal(hw.u2fListed, true);
+  assert.equal(hw.evidence[0].quote, 'Hardware keys like YubiKey or Google Titan');
+});
+
 test('Unverified behind-the-login policies stay unverified rather than guessed', () => {
   const input = perfectInput();
   input.policy = { claims: {} };

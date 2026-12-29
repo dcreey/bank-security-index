@@ -104,7 +104,9 @@ function toSummary(full) {
     dmarcReject: full.areas.email.checks[0].points >= 8,
     tls13: full.areas.web.checks[0].points === 4,
     postQuantum: full.areas.web.checks[1].points === 2,
-    validSecTxt: full.areas.disclosure.checks[0].points === 3
+    validSecTxt: full.areas.disclosure.checks[0].points === 3,
+    hardwareKey: Boolean(full.u2fListed),
+    hasCitedPolicy: Boolean(full.hasCitedPolicy)
   };
 }
 
@@ -126,13 +128,15 @@ function buildAll() {
     const key = inst.id || String(inst.cert);
     const scan = scanByDomain[inst.domain] || scanByCert[key] || {};
     const feedEntry = (feeds.banks && (feeds.banks[key] || (inst.cert != null && feeds.banks[String(inst.cert)]))) || {};
+    const mergedPolicy = mergePolicy(policies, inst);
     const full = scoreBank({
       bank: inst,
       feeds: feedEntry,
       scan,
-      policy: mergePolicy(policies, inst)
+      policy: mergedPolicy
     });
     full.sizeTier = sizeTierOf(full.assetsBillions);
+    full.hasCitedPolicy = Boolean(mergedPolicy.claims && Object.keys(mergedPolicy.claims).length > 0);
     return full;
   });
 
@@ -169,9 +173,14 @@ function buildAll() {
     midsizeCount: summaries.filter((b) => b.sizeTier === 'midsize').length,
     communityCount: summaries.filter((b) => b.sizeTier === 'community').length,
     phishingResistantCount: summaries.filter((b) => b.bestFactor === 'phishing-resistant').length,
+    hardwareKeyCount: summaries.filter((b) => b.hardwareKey).length,
     appOrTokenCount: summaries.filter((b) => b.bestFactor === 'app-or-token').length,
     smsOnlyCount: summaries.filter((b) => b.bestFactor === 'sms-voice-email').length,
+    strongEnforceableCount: summaries.filter((b) => b.strictestEnforceableStatus === 'strong').length,
+    phishingResistantNoWeakFallbackCount: summaries.filter((b) => b.bestFactor === 'phishing-resistant' && b.strictestEnforceableStatus === 'strong').length,
     weakFallbackConfirmedCount: summaries.filter((b) => b.caps.includes('weak-fallback-cap')).length,
+    citedPolicyInstitutionsCount: summaries.filter((b) => b.hasCitedPolicy).length,
+    citedPolicyDomainsCount: Object.keys(policies.byDomain || {}).length,
     dmarcRejectCount: summaries.filter((b) => b.dmarcReject).length,
     tls13Count: summaries.filter((b) => b.tls13).length,
     postQuantumTlsCount: summaries.filter((b) => b.postQuantum).length,

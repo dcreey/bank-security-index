@@ -22,6 +22,14 @@
           "quote": "Passkeys only work on the web.",
           "verifiedDate": "2026-12-29"
         },
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Chase Privacy & Security",
+          "sourceUrl": "https://www.chase.com/digital/resources/privacy-security",
+          "quote": "Chase fraud alerts notify you when our fraud monitoring systems detect potentially unusual or suspicious activity on your credit and debit card purchases. We may contact you by text message, push notification, email or phone call so you can review the activity, confirm whether it was authorized and take steps to help secure your account if needed.",
+          "verifiedDate": "2026-12-29"
+        },
         "oauthOpenBanking": {
           "value": true,
           "tier": "tier2_policy",
@@ -62,9 +70,17 @@
         "canDisableSmsFallback": {
           "value": false,
           "tier": "tier2_policy",
-          "source": "2FA Directory (CC-BY-4.0)",
-          "sourceUrl": "https://www.bankofamerica.com/security-center/online-banking/",
-          "quote": "Mobile apps only use SMS 2FA",
+          "source": "2FA Directory (CC-BY-4.0) & Bank of America Passkey FAQs",
+          "sourceUrl": "https://web.bankofamerica.com/en/security/tools-resources/passkey-faqs",
+          "quote": "Mobile apps only use SMS 2FA. Your password would be a back-up method for logging in.",
+          "verifiedDate": "2026-12-29"
+        },
+        "supportsMultipleStrongKeys": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Bank of America Security Center",
+          "sourceUrl": "https://web.bankofamerica.com/en/security/tools-resources/passkey-faqs",
+          "quote": "Most people only need one passkey because most passkeys work across multiple devices. However, if you use more than one password manager, you can create an additional passkey for each password manager.",
           "verifiedDate": "2026-12-29"
         },
         "securityAlerts": {
@@ -124,6 +140,22 @@
           "sourceUrl": "https://www.capitalone.com/help-center/credit-cards/passkey-support/",
           "quote": "A passkey uses both a public and private key to sign in which helps protect your account: The public key is stored with Capital One.",
           "verifiedDate": "2026-12-29"
+        },
+        "supportsMultipleStrongKeys": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Capital One Help Center",
+          "sourceUrl": "https://www.capitalone.com/help-center/credit-cards/passkey-support/",
+          "quote": "After you create a passkey, you can find it in your Capital One security settings. You can edit and delete existing passkeys or create new ones on other devices, if needed.",
+          "verifiedDate": "2026-12-29"
+        },
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Capital One Help Center",
+          "sourceUrl": "https://www.capitalone.com/help-center/contact-us/traveling-with-your-card/",
+          "quote": "Make sure your phone number and email are up to date in your account. This ensures you can receive instant notifications if we detect any suspicious activity. You can also customize your alert preferences right in your app settings.",
+          "verifiedDate": "2026-12-29"
         }
       }
     },
@@ -137,6 +169,30 @@
           "sourceUrl": "https://www.usbank.com/online-mobile-banking/passkey.html",
           "quote": "A passkey is a digital, encrypted key that replaces your traditional username and password.",
           "verifiedDate": "2026-12-29"
+        },
+        "canDisableSmsFallback": {
+          "value": false,
+          "tier": "tier2_policy",
+          "source": "U.S. Bank Passkey FAQ",
+          "sourceUrl": "https://www.usbank.com/online-mobile-banking/passkey.html",
+          "quote": "Passkeys are not yet available on the U.S. Bank Mobile App. If I create a passkey, can I still use my password? Yes. You can choose to log in using your password anytime from the login screen.",
+          "verifiedDate": "2026-12-29"
+        },
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "U.S. Bank Knowledge Base",
+          "sourceUrl": "https://www.usbank.com/customer-service/knowledge-base/KB0069391.html",
+          "quote": "You can manage your alerts anytime using digital banking. You can choose a combination of up to three email or mobile phone numbers to receive alerts at.",
+          "verifiedDate": "2026-12-29"
+        },
+        "appRevocationPortal": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "U.S. Bank Knowledge Base",
+          "sourceUrl": "https://www.usbank.com/customer-service/knowledge-base/KB0216374.html",
+          "quote": "You can manage or even stop sharing your financial data anytime using digital banking. Please note, removing access stops the third party from accessing your current and future financial data.",
+          "verifiedDate": "2026-12-29"
         }
       }
     },
@@ -149,6 +205,74 @@
           "source": "PNC Security & Privacy",
           "sourceUrl": "https://www.pnc.com/en/security-privacy.html",
           "quote": "Set Up Security Alerts Customize your alerts to make it easy to monitor your accounts.",
+          "verifiedDate": "2026-12-29"
+        },
+        "oauthOpenBanking": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "PNC Account Linking & Open Banking",
+          "sourceUrl": "https://www.pnc.com/en/customer-service/account-linking.html",
+          "quote": "Our API is built to Financial Data Exchange (FDX) standards and is available to all third-party data aggregators and financial apps who meet these same industry standards.",
+          "verifiedDate": "2026-12-29"
+        },
+        "appRevocationPortal": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "PNC Account Linking & Open Banking",
+          "sourceUrl": "https://www.pnc.com/en/customer-service/account-linking.html",
+          "quote": "By linking your financial information to an external third party through PNC’s secure API, you'll be able to select which accounts to share, understand what type of data is being shared, and revoke access through the Control Hub in the PNC Mobile app",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "truist.com": {
+      "brand": "Truist",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Truist Fraud & Security Center",
+          "sourceUrl": "https://www.truist.com/fraud-and-security/protect-yourself",
+          "quote": "You’re in control with account alerts. Lock your card in seconds if it’s lost or stolen, manage international transactions, and set spending limits. With built-in security tools and real time alerts, you can stay one step ahead of fraud.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "td.com": {
+      "brand": "TD Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "TD Bank US Alerts",
+          "sourceUrl": "https://www.td.com/us/en/personal-banking/manage-alerts",
+          "quote": "TD Alerts lets you customize your notifications to fit your daily banking needs—like staying on top of your everyday spending and helping to keep your accounts secure.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "regions.com": {
+      "brand": "Regions Bank",
+      "claims": {
+        "passkeysSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Regions Online Banking Help",
+          "sourceUrl": "https://www.regions.com/help/online-banking-help/login-and-security/multifactor-authentication/what-is-a-passkey-and-how-to-remove",
+          "quote": "Passkeys are a secure alternative to traditional passwords. They are designed to make logging in to websites and apps easier and safer by using biometrics such as Face ID or fingerprints or a device Personal Identification Number (PIN) to authenticate users.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "sofi.com": {
+      "brand": "SoFi Bank",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "SoFi Support Center",
+          "sourceUrl": "https://support.sofi.com/hc/en-us/articles/what-is-an-authenticator-app",
+          "quote": "Authenticator apps generate a time-based one-time password (OTP) as a verification source. SoFi supports apps like Google Authenticator, Microsoft Authenticator, LastPass, Okta, Authy and others, which allow our members a more-secure mechanism to protect their accounts.",
           "verifiedDate": "2026-12-29"
         }
       }
@@ -172,6 +296,14 @@
           "quote": "Passkeys can be created and stored directly on your device, such as a laptop or mobile phone, or other supported devices, like hardware keys.",
           "verifiedDate": "2026-12-29"
         },
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Fidelity Security Center",
+          "sourceUrl": "https://www.fidelity.com/security/extra-security-login",
+          "quote": "We allow connections to most authenticator apps, including ones that are widely used, such as Google Authenticator, Microsoft Authenticator, and the Passwords app for iOS.",
+          "verifiedDate": "2026-12-29"
+        },
         "transferLockdown": {
           "value": true,
           "tier": "tier2_policy",
@@ -186,6 +318,243 @@
           "source": "Fidelity Security Overview",
           "sourceUrl": "https://www.fidelity.com/security/overview",
           "quote": "Get instant security alerts on your mobile number when certain transactions or profile updates are made to your account.",
+          "verifiedDate": "2026-12-29"
+        },
+        "oauthOpenBanking": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Fidelity Access Data Security",
+          "sourceUrl": "https://www.fidelity.com/security/fidelity-access-data-security",
+          "quote": "With Fidelity Access, you never have to provide your Fidelity username and password to a third party.",
+          "verifiedDate": "2026-12-29"
+        },
+        "appRevocationPortal": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Fidelity Access Data Security",
+          "sourceUrl": "https://www.fidelity.com/security/fidelity-access-data-security",
+          "quote": "In addition, you can use your data sharing dashboard to remove a third party’s authorization to access your Fidelity account information.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "incredible.bank": {
+      "brand": "IncredibleBank",
+      "claims": {
+        "hardwareKeySupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "IncredibleBank Digital Banking User Guide",
+          "sourceUrl": "https://www.incredible.bank/resources/mobile-banking-user-guide",
+          "quote": "Security Key (highest level of security, must provide your own security key such as Yubikey or FIDO)",
+          "verifiedDate": "2026-12-29"
+        },
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "IncredibleBank Digital Banking User Guide",
+          "sourceUrl": "https://www.incredible.bank/resources/mobile-banking-user-guide",
+          "quote": "Authenticator App (medium security)",
+          "verifiedDate": "2026-12-29"
+        },
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "IncredibleBank Digital Banking User Guide",
+          "sourceUrl": "https://www.incredible.bank/resources/mobile-banking-user-guide",
+          "quote": "Select User Alerts. Select the word Active on each setting in mobile or click on each type of alert and toggle to enable SMS and in-app alerts. Email alerts are already on, as they are required.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "my.westgate.bank": {
+      "brand": "West Gate Bank",
+      "claims": {
+        "hardwareKeySupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "West Gate Bank Two-Step Authentication",
+          "sourceUrl": "https://www.westgate.bank/two-step-authentication",
+          "quote": "FIDO security key – (High Security): Requires a physical security key or device and provides complete protection from remote account takeover. All account access requires physical possession of the security device or trusted computer. Any security key rated for FIDO can be set up as a 2-step authentication method.",
+          "verifiedDate": "2026-12-29"
+        },
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "West Gate Bank Two-Step Authentication",
+          "sourceUrl": "https://www.westgate.bank/two-step-authentication",
+          "quote": "Authenticator App - (Enhanced Security): Protects from phone-based attacks including smishing and SIM swapping. An authenticator app adds a unique, time sensitive code that only your phone can generate using an application such as Microsoft Authenticator or Google Authenticator",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "efirstfederal.bank": {
+      "brand": "First Federal Bank & Trust",
+      "claims": {
+        "passkeysSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "First Federal Bank & Trust Security Matters",
+          "sourceUrl": "https://www.efirstfederal.bank/security-matters",
+          "quote": "Passkeys are designed to resist phishing attacks and eliminate the need to remember passwords. All multi-factor authentication methods provide better protection than using only a password. For the strongest protection, we recommend Security Keys, Passkeys, or Authenticator Apps.",
+          "verifiedDate": "2026-12-29"
+        },
+        "hardwareKeySupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "First Federal Bank & Trust Security Matters",
+          "sourceUrl": "https://www.efirstfederal.bank/security-matters",
+          "quote": "Security Key (such as a YubiKey®): Security keys are specifically designed to protect against phishing and account takeover attacks and provide the highest level of account security.",
+          "verifiedDate": "2026-12-29"
+        },
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "First Federal Bank & Trust Security Matters",
+          "sourceUrl": "https://www.efirstfederal.bank/security-matters",
+          "quote": "Authenticator App (Microsoft Authenticator or Google Authenticator): Provides stronger protection than text messages while remaining easy to use.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "myconsumers.org": {
+      "brand": "Consumers Credit Union",
+      "claims": {
+        "passkeysSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Consumers Credit Union MFA Guide",
+          "sourceUrl": "https://www.myconsumers.org/mfa",
+          "quote": "Passkeys use advanced technology like biometrics or hardware keys for even stronger protection.",
+          "verifiedDate": "2026-12-29"
+        },
+        "hardwareKeySupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Consumers Credit Union MFA Guide",
+          "sourceUrl": "https://www.myconsumers.org/mfa",
+          "quote": "Hardware keys like YubiKey or Google Titan",
+          "verifiedDate": "2026-12-29"
+        },
+        "canDisableSmsFallback": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Consumers Credit Union MFA Guide",
+          "sourceUrl": "https://www.myconsumers.org/mfa",
+          "quote": "When this option is enabled in Authentication settings, the ability to receive MFA challenges via voice call or text message is fully removed. If Passkey or Push Authorization is later removed from the account while this restriction is still enabled, the user will not be able to complete MFA and may be locked out.",
+          "verifiedDate": "2026-12-29"
+        },
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Consumers Credit Union MFA Guide",
+          "sourceUrl": "https://www.myconsumers.org/mfa",
+          "quote": "Use apps like Google Authenticator or Microsoft Authenticator for one-time codes.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "traviscu.org": {
+      "brand": "Travis Credit Union",
+      "claims": {
+        "passkeysSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Travis Credit Union Passkey MFA Guide",
+          "sourceUrl": "https://www.traviscu.org/personal/digitalbanking/safety-privacy/how-to-use-passkeys-multi-factor-authentication",
+          "quote": "Passkeys are an option to verify Multi-Factor Authentication when logging into Digital Banking.",
+          "verifiedDate": "2026-12-29"
+        },
+        "hardwareKeySupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Travis Credit Union Passkey MFA Guide",
+          "sourceUrl": "https://www.traviscu.org/personal/digitalbanking/safety-privacy/how-to-use-passkeys-multi-factor-authentication",
+          "quote": "Security keys like Yubikey and many others.",
+          "verifiedDate": "2026-12-29"
+        },
+        "supportsMultipleStrongKeys": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Travis Credit Union Passkey MFA Guide",
+          "sourceUrl": "https://www.traviscu.org/personal/digitalbanking/safety-privacy/how-to-use-passkeys-multi-factor-authentication",
+          "quote": "There may be multiple options available and the user can enroll more than one Passkey. For example, a user can enroll both 1Password as a software token while also enabling a Yubikey hard token.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "montanacu.com": {
+      "brand": "Montana Credit Union",
+      "claims": {
+        "passkeysSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Montana Credit Union Passkey FAQ",
+          "sourceUrl": "https://www.montanacu.com/faq/how-do-i-set-up-a-passkey/",
+          "quote": "A passkey lets you sign in to Montana Credit Union digital banking using your fingerprint, face recognition, or device PIN instead of typing a password.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "towerfcu.org": {
+      "brand": "Tower Credit Union",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Tower Federal Credit Union Security",
+          "sourceUrl": "https://www.towerfcu.org/advice-planning/security",
+          "quote": "Enable an authenticator app from your device’s app store as an added layer of protection when logging in to digital banking.",
+          "verifiedDate": "2026-12-29"
+        },
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Tower Federal Credit Union Security",
+          "sourceUrl": "https://www.towerfcu.org/advice-planning/security",
+          "quote": "Use free account alerts and notifications for all transaction activities.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "americafirst.com": {
+      "brand": "America First Credit Union",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "America First Online Security",
+          "sourceUrl": "https://www.americafirst.com/about/security/online-security.html",
+          "quote": "You can also select your favorite authenticator app to receive security passcodes.",
+          "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "sacovalley.org": {
+      "brand": "Saco Valley Credit Union",
+      "claims": {
+        "passkeysSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Saco Valley Credit Union Digital Banking Upgrade",
+          "sourceUrl": "https://sacovalley.org/digital-banking-upgrade/",
+          "quote": "Passkeys offer a simpler, more secure way to sign in using your device’s built-in security features, such as Face ID, fingerprint login, or a security key.",
+          "verifiedDate": "2026-12-29"
+        },
+        "hardwareKeySupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Saco Valley Credit Union Digital Banking Upgrade",
+          "sourceUrl": "https://sacovalley.org/digital-banking-upgrade/",
+          "quote": "Passkeys offer a simpler, more secure way to sign in using your device’s built-in security features, such as Face ID, fingerprint login, or a security key.",
+          "verifiedDate": "2026-12-29"
+        },
+        "noWeakKbaRecovery": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Saco Valley Credit Union Digital Banking Upgrade",
+          "sourceUrl": "https://sacovalley.org/digital-banking-upgrade/",
+          "quote": "As part of the upgrade, security images, phrases, and challenge questions will be replaced with a one-time verification code sent by text message or email.",
           "verifiedDate": "2026-12-29"
         }
       }
