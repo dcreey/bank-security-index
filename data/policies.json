@@ -1,9 +1,9 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "2.0.0",
   "audited": "2026-12-29",
-  "policyNote": "Every non-null claim must carry an exact sourceUrl, a verbatim quote (or redacted Tier 3 customer report reference), a tier ('tier2_policy' or 'tier3_customer'), and a verifiedDate (YYYY-MM-DD). Unknown behind-the-login controls stay null and are never guessed.",
-  "banks": {
-    "628": {
+  "policyNote": "Every non-null claim must carry an exact sourceUrl, a verbatim quote (or redacted Tier 3 customer report reference), a tier ('tier2_policy' or 'tier3_customer'), and a verifiedDate (YYYY-MM-DD). Domain-level claims in byDomain apply consistently to every FDIC charter sharing that consumer domain; banks (by CERT) can override per charter. Unknown behind-the-login controls stay null and are never guessed.",
+  "byDomain": {
+    "chase.com": {
       "brand": "Chase",
       "claims": {
         "canDisableSmsFallback": {
@@ -16,7 +16,7 @@
         }
       }
     },
-    "3510": {
+    "bankofamerica.com": {
       "brand": "Bank of America",
       "claims": {
         "canDisableSmsFallback": {
@@ -29,5 +29,6 @@
         }
       }
     }
-  }
+  },
+  "banks": {}
 }

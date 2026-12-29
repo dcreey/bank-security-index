@@ -26,11 +26,12 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Fetch open feeds, run strictly passive scans, and rebuild scored index
+      - name: Fetch open feeds, run strictly passive scans, rebuild scored index, and audit health
         run: |
           npm run fetch
           npm run scan
           npm run build-data
+          npm run audit
           npm test
       - name: Propose a pull request
         env:
@@ -44,4 +45,5 @@ jobs:
           git add data/
           git commit -m "Weekly passive refresh $(date -u +%Y-%m-%d)"
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$branch"
-          gh pr create --title "Weekly passive refresh $(date -u +%Y-%m-%d)" --body "Automated weekly refresh of FDIC BankFind metadata, license-clean open feeds (2FA Directory, Passkeys Directory, Dashlane passkeys-resources, disclose.io, bounty-targets-data), and strictly passive public DNS/TLS/HTTPS/.well-known scans. Review changes and verify sample diffs before merging."
+          node tools/audit-data.js --md > "$RUNNER_TEMP/body.md"
+          gh pr create --title "Weekly passive refresh $(date -u +%Y-%m-%d)" --body-file "$RUNNER_TEMP/body.md"

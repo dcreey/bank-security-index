@@ -29,16 +29,32 @@ function sizeTierOf(assetsBillions) {
 function validatePolicies(policies) {
   const errors = [];
   const validTiers = new Set(['tier2_policy', 'tier3_customer']);
-  for (const [cert, entry] of Object.entries(policies.banks || {})) {
-    for (const [field, claim] of Object.entries(entry.claims || {})) {
-      if (!claim || claim.value === null || claim.value === undefined) continue;
-      if (!validTiers.has(claim.tier)) errors.push(`CERT ${cert}.${field}: invalid tier "${claim.tier}"`);
-      if (!claim.sourceUrl || !/^https:\/\//.test(claim.sourceUrl)) errors.push(`CERT ${cert}.${field}: missing https sourceUrl`);
-      if (!claim.quote || String(claim.quote).trim().length < 5) errors.push(`CERT ${cert}.${field}: missing verbatim quote`);
-      if (!claim.verifiedDate || !/^\d{4}-\d{2}-\d{2}$/.test(claim.verifiedDate)) errors.push(`CERT ${cert}.${field}: invalid verifiedDate`);
+  const checkGroup = (prefix, map) => {
+    for (const [id, entry] of Object.entries(map || {})) {
+      for (const [field, claim] of Object.entries(entry.claims || {})) {
+        if (!claim || claim.value === null || claim.value === undefined) continue;
+        if (!validTiers.has(claim.tier)) errors.push(`${prefix} ${id}.${field}: invalid tier "${claim.tier}"`);
+        if (!claim.sourceUrl || !/^https:\/\//.test(claim.sourceUrl)) errors.push(`${prefix} ${id}.${field}: missing https sourceUrl`);
+        if (!claim.quote || String(claim.quote).trim().length < 5) errors.push(`${prefix} ${id}.${field}: missing verbatim quote`);
+        if (!claim.verifiedDate || !/^\d{4}-\d{2}-\d{2}$/.test(claim.verifiedDate)) errors.push(`${prefix} ${id}.${field}: invalid verifiedDate`);
+      }
     }
-  }
+  };
+  checkGroup('Domain', policies.byDomain);
+  checkGroup('CERT', policies.banks);
   return errors;
+}
+
+function mergePolicy(policies, bank) {
+  const domEntry = (policies.byDomain && policies.byDomain[bank.domain]) || null;
+  const certEntry = (policies.banks && policies.banks[String(bank.cert)]) || null;
+  if (!domEntry && !certEntry) return {};
+  return {
+    claims: {
+      ...(domEntry && domEntry.claims ? domEntry.claims : {}),
+      ...(certEntry && certEntry.claims ? certEntry.claims : {})
+    }
+  };
 }
 
 function toSummary(full) {
@@ -100,7 +116,7 @@ function buildAll() {
       bank,
       feeds: (feeds.banks && feeds.banks[key]) || {},
       scan,
-      policy: (policies.banks && policies.banks[key]) || {}
+      policy: mergePolicy(policies, bank)
     });
     full.sizeTier = sizeTierOf(full.assetsBillions);
     return full;

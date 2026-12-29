@@ -15,7 +15,7 @@
     "16571": { "brand": "BMO Bank", "type": "retail", "domain": "bmo.com", "altDomains": ["bmoharris.com"] },
     "11063": { "brand": "First Citizens Bank", "type": "retail", "domain": "firstcitizens.com" },
     "57957": { "brand": "Citizens Bank", "type": "retail", "domain": "citizensbank.com" },
-    "588": { "brand": "M&T Bank", "type": "retail", "domain": "mtb.com" },
+    "588": { "brand": "M&T Bank", "type": "retail", "domain": "mtb.com", "altDomains": ["mandtbank.com"] },
     "17534": { "brand": "KeyBank", "type": "retail", "domain": "key.com" },
     "12368": { "brand": "Regions Bank", "type": "retail", "domain": "regions.com" },
     "29950": { "brand": "Santander Bank", "type": "retail", "domain": "santanderbank.com", "altDomains": ["santander.com"] },

@@ -28,6 +28,8 @@ jobs:
         run: npm run check
       - name: Tests
         run: npm test
+      - name: Data health audit
+        run: npm run audit
       - name: JSON parses
         run: git ls-files '*.json' | xargs -I{} node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' {}
       - name: Build

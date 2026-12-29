@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+// Automated data quality & pipeline health audit for the U.S. Bank Cybersecurity Readiness Index.
+// Run after `npm run fetch && npm run scan && npm run build-data` (and in CI / weekly refresh PRs) to catch:
+// - Network/DNS/DoH outages during a scan run (guards against publishing broken weekly refreshes)
+// - Malformed FDIC domains (e.g., wwww. typos, whitespace, missing TLDs)
+// - Uncited Tier 2/3 policy claims
+// - Vendor-subdomain false positives in bounty-targets-data
+// - Catch-all inflation on /.well-known/change-password
+// - Charter inconsistencies where sister banks on the same consumer domain have conflicting scores
+// Exits 1 on any hard failure; prints a Markdown summary suitable for GitHub Actions PR descriptions with --md.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { validatePolicies } = require('./build-data');
+
+const ROOT = path.join(__dirname, '..');
+const MD = process.argv.includes('--md');
+
+function runAudit() {
+  const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/roster.json'), 'utf8'));
+  const feeds = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/feeds.json'), 'utf8'));
+  const scans = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/passive-scans.json'), 'utf8'));
+  const policies = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/policies.json'), 'utf8'));
+  const index = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/index.json'), 'utf8'));
+
+  const failures = [];
+  const warnings = [];
+  const fail = (msg) => failures.push(msg);
+  const warn = (msg) => warnings.push(msg);
+
+  const banks = index.banks;
+  const doms = Object.values(scans.domains || {});
+  const nDoms = doms.length;
+
+  // 1. Roster completeness & domain hygiene
+  if (banks.length < 3500) fail(`Bank count dropped below 3,500 (${banks.length}); possible FDIC API outage`);
+  const badDomains = roster.banks.filter((b) => /^w{2,4}\./i.test(b.domain) || !b.domain.includes('.') || /\s/.test(b.domain));
+  if (badDomains.length) fail(`${badDomains.length} malformed domains in roster: ${badDomains.slice(0, 5).map((b) => b.domain).join(', ')}`);
+
+  // 2. Policy citation integrity
+  const policyErrs = validatePolicies(policies);
+  for (const e of policyErrs) fail(`Policy citation error: ${e}`);
+
+  // 3. Passive scan network-health gates (catches runner DNS/TLS/DoH outages)
+  const pct = (n, d) => (d ? Math.round((n / d) * 1000) / 10 : 0);
+  const tlsConnected = doms.filter((d) => d.web && d.web.tls && d.web.tls.protocol).length;
+  const tlsCertErrs = doms.filter((d) => d.web && d.web.tls && !d.web.tls.protocol && /CERT|UNABLE_TO_VERIFY|SELF_SIGNED|HOSTNAME|ALTNAME/i.test(d.web.tls.error || '')).length;
+  const tlsTimeouts = doms.filter((d) => d.web && d.web.tls && !d.web.tls.protocol && /TIMEOUT/i.test(d.web.tls.error || '')).length;
+  const spfPresent = doms.filter((d) => d.dns && d.dns.spf && d.dns.spf.present).length;
+  const dnssecAnswered = doms.filter((d) => d.dns && d.dns.dnssec && d.dns.dnssec.validated !== null).length;
+  const headersObserved = doms.filter((d) => d.web && d.web.headersObserved).length;
+  const chgPwdCount = doms.filter((d) => d.wellKnown && d.wellKnown.changePassword && d.wellKnown.changePassword.present).length;
+  const secTxtValid = doms.filter((d) => d.wellKnown && d.wellKnown.securityTxt && d.wellKnown.securityTxt.valid).length;
+
+  if (pct(tlsConnected, nDoms) < 95) fail(`TLS success rate too low: ${tlsConnected}/${nDoms} (${pct(tlsConnected, nDoms)}%)`);
+  if (pct(spfPresent, nDoms) < 90) fail(`SPF DNS observation rate too low: ${spfPresent}/${nDoms} (${pct(spfPresent, nDoms)}%)`);
+  if (pct(dnssecAnswered, nDoms) < 95) fail(`DNSSEC DoH response rate too low: ${dnssecAnswered}/${nDoms} (${pct(dnssecAnswered, nDoms)}%)`);
+  if (pct(headersObserved, nDoms) < 70) warn(`HTTPS 2xx/3xx homepage observation rate is ${pct(headersObserved, nDoms)}% (${nDoms - headersObserved} domains returned WAF 403 or errored)`);
+  if (pct(chgPwdCount, nDoms) > 5) fail(`/.well-known/change-password matched ${chgPwdCount}/${nDoms} (${pct(chgPwdCount, nDoms)}%) — likely catch-all redirect false positives`);
+
+  // 4. Open-feed sanity checks (ensure bounty-targets has no vendor subdomains)
+  let vendorBountySubdomains = 0;
+  for (const fb of Object.values(feeds.banks || {})) {
+    if (fb.bountyTargets && Array.isArray(fb.bountyTargets.matchedDomains)) {
+      for (const m of fb.bountyTargets.matchedDomains) {
+        const clean = m.toLowerCase().replace(/^\*\./, '').replace(/^www\./, '');
+        if (clean.split('.').length > 2 && !/\.(?:com\.pr|co\.uk|us\.com)$/.test(clean)) vendorBountySubdomains++;
+      }
+    }
+  }
+  if (vendorBountySubdomains > 0) fail(`Detected ${vendorBountySubdomains} non-apex vendor subdomains in bounty-targets-data matches`);
+
+  // 5. Shared-domain score consistency (charters on the exact same consumer domain should not diverge unless overridden)
+  const byDom = new Map();
+  for (const b of banks) {
+    if (!byDom.has(b.domain)) byDom.set(b.domain, []);
+    byDom.get(b.domain).push(b);
+  }
+  let sharedDivergences = 0;
+  for (const [dom, list] of byDom) {
+    if (list.length < 2) continue;
+    const scores = new Set(list.map((b) => b.score));
+    if (scores.size > 1) {
+      sharedDivergences++;
+      warn(`Shared domain ${dom} has differing charter scores: ${list.map((b) => `${b.cert}=${b.score}`).join(', ')}`);
+    }
+  }
+
+  return {
+    failures,
+    warnings,
+    metrics: {
+      bankCount: banks.length,
+      uniqueDomains: nDoms,
+      scannedDate: scans.scannedDate,
+      feedsFetchedDate: feeds.fetchedDate,
+      tlsConnected,
+      tlsConnectedPct: pct(tlsConnected, nDoms),
+      tlsCertErrs,
+      tlsTimeouts,
+      spfPresent,
+      spfPresentPct: pct(spfPresent, nDoms),
+      dnssecAnswered,
+      dnssecAnsweredPct: pct(dnssecAnswered, nDoms),
+      headersObserved,
+      headersObservedPct: pct(headersObserved, nDoms),
+      chgPwdCount,
+      secTxtValid,
+      sharedDivergences,
+      stats: index.stats
+    }
+  };
+}
+
+if (require.main === module) {
+  const r = runAudit();
+  const m = r.metrics;
+  const s = m.stats;
+  if (MD) {
+    const lines = [
+      `## Weekly passive refresh (${m.scannedDate})`,
+      '',
+      `- **Active FDIC banks:** ${m.bankCount.toLocaleString('en-US')} (${m.uniqueDomains.toLocaleString('en-US')} unique domains)`,
+      `- **Passive scan health:** TLS connected ${m.tlsConnected}/${m.uniqueDomains} (${m.tlsConnectedPct}%, ${m.tlsCertErrs} cert errors, ${m.tlsTimeouts} timeouts) · SPF observed ${m.spfPresent}/${m.uniqueDomains} (${m.spfPresentPct}%) · DNSSEC answered ${m.dnssecAnswered}/${m.uniqueDomains} (${m.dnssecAnsweredPct}%) · HTTPS headers observed ${m.headersObserved}/${m.uniqueDomains} (${m.headersObservedPct}%)`,
+      `- **Key national metrics:** DMARC \`p=reject\` ${s.dmarcRejectCount}/${m.bankCount} · TLS 1.3 ${s.tls13Count}/${m.bankCount} · Post-quantum ML-KEM ${s.postQuantumTlsCount}/${m.bankCount} · Valid RFC 9116 \`security.txt\` ${s.validSecurityTxtCount}/${m.bankCount} · Valid \`change-password\` ${m.chgPwdCount}/${m.uniqueDomains}`,
+      `- **Open feeds:** Passkeys/Security Key ${s.phishingResistantCount} · App/Token ${s.appOrTokenCount} · SMS-only ${s.smsOnlyCount}`,
+      `- **Audit result:** ${r.failures.length ? `FAIL (${r.failures.length} failures)` : 'PASS'}${r.warnings.length ? ` (${r.warnings.length} warnings)` : ''}`
+    ];
+    if (r.warnings.length) {
+      lines.push('', '### Warnings', ...r.warnings.map((w) => `- ${w}`));
+    }
+    if (r.failures.length) {
+      lines.push('', '### Failures', ...r.failures.map((f) => `- ${f}`));
+    }
+    console.log(lines.join('\n'));
+  } else {
+    console.log(`Data & pipeline audit (${m.bankCount} banks, ${m.uniqueDomains} unique domains, scanned ${m.scannedDate}):`);
+    console.log(`  TLS connected: ${m.tlsConnected}/${m.uniqueDomains} (${m.tlsConnectedPct}%) [cert errors: ${m.tlsCertErrs}, timeouts: ${m.tlsTimeouts}]`);
+    console.log(`  SPF observed: ${m.spfPresent}/${m.uniqueDomains} (${m.spfPresentPct}%) | DNSSEC answered: ${m.dnssecAnswered}/${m.uniqueDomains} (${m.dnssecAnsweredPct}%)`);
+    console.log(`  HTTPS headers observed: ${m.headersObserved}/${m.uniqueDomains} (${m.headersObservedPct}%)`);
+    console.log(`  Valid security.txt: ${m.secTxtValid} | Valid change-password: ${m.chgPwdCount} | Shared-domain divergences: ${m.sharedDivergences}`);
+    for (const w of r.warnings) console.log(`  WARN: ${w}`);
+    for (const f of r.failures) console.log(`  FAIL: ${f}`);
+    console.log(r.failures.length ? `\nAudit FAILED (${r.failures.length} failure${r.failures.length === 1 ? '' : 's'}).` : '\nData audit PASSED.');
+  }
+  process.exit(r.failures.length ? 1 : 0);
+}
+
+module.exports = { runAudit };

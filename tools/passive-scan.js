@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Strictly passive public technical scanner for ALL U.S. banks in data/roster.json (~4,100 active FDIC institutions).
-// Deduplicates by unique consumer domain so shared domains are scanned once.
+// Deduplicates by unique (domain, emailDomain) pair so shared domains are scanned once.
 // Inspects ONLY:
-// - Public DNS (SPF, DMARC, BIMI, MTA-STS, CAA, DNSSEC AD flag)
-// - Passive port-443 TLS handshake via Node 24 OpenSSL 3.5 (TLS protocol, cipher, and post-quantum X25519MLKEM768)
-// - Passive HTTP -> HTTPS redirect and public homepage security headers
-// - Standard RFC /.well-known/ files (security.txt, change-password, passkey-endpoints)
+// - Public DNS on the registrable emailDomain (SPF, DMARC, BIMI, MTA-STS, CAA, DNSSEC AD flag)
+// - Passive port-443 TLS handshake via Node 24 OpenSSL 3.5 (TLS protocol, cipher, post-quantum X25519MLKEM768, exact TLS cert errors)
+// - Multi-hop passive HTTP -> HTTPS redirect (up to 4 hops) and public homepage security headers
+// - Standard RFC /.well-known/ files (RFC 9116 security.txt, W3C change-password redirect, passkey-endpoints)
+// Includes an automatic low-concurrency 2nd-pass retry for transient timeouts.
 // NEVER probes login forms, credentials, or private portals. Zero npm dependencies (Node 22+).
 'use strict';
 const dns = require('dns').promises;
@@ -18,7 +19,8 @@ const {
   parseBimi,
   parseMtaSts,
   parseSecurityHeaders,
-  parseSecurityTxt
+  parseSecurityTxt,
+  isValidChangePasswordRedirect
 } = require('../lib/parsers');
 
 const ROOT = path.join(__dirname, '..');
@@ -30,7 +32,6 @@ const UA = 'UsefulAILab-BankSecurityIndex-PassiveCheck/1.0 (+https://bank-securi
 const CONCURRENCY = Number(process.env.SCAN_CONCURRENCY || 48);
 const DOH_CONCURRENCY = 12;
 
-// Simple semaphore for Cloudflare DoH so we stay polite and avoid throttling
 let dohActive = 0;
 const dohQueue = [];
 function withDohSlot(fn) {
@@ -47,11 +48,11 @@ function withDohSlot(fn) {
   });
 }
 
-async function resolveTxtSafe(host) {
+async function resolveTxtSafe(host, timeoutMs = 4500) {
   try {
     const rows = await Promise.race([
       dns.resolveTxt(host),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('dns timeout')), 4500))
+      new Promise((_, rej) => setTimeout(() => rej(new Error('dns timeout')), timeoutMs))
     ]);
     return rows.map((parts) => parts.join(''));
   } catch {
@@ -59,27 +60,27 @@ async function resolveTxtSafe(host) {
   }
 }
 
-async function resolveCaaSafe(host) {
+async function resolveCaaSafe(host, timeoutMs = 4500) {
   try {
     return await Promise.race([
       dns.resolveCaa(host),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('dns timeout')), 4500))
+      new Promise((_, rej) => setTimeout(() => rej(new Error('dns timeout')), timeoutMs))
     ]);
   } catch {
     return [];
   }
 }
 
-async function checkDnssec(domain) {
+async function checkDnssec(domain, timeoutMs = 5000) {
   return withDohSlot(async () => {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=A&do=1`, {
           headers: { Accept: 'application/dns-json', 'User-Agent': UA },
-          signal: AbortSignal.timeout(5000)
+          signal: AbortSignal.timeout(timeoutMs)
         });
         if (res.status === 429 && attempt === 0) {
-          await new Promise((r) => setTimeout(r, 400));
+          await new Promise((r) => setTimeout(r, 450));
           continue;
         }
         if (!res.ok) return { validated: null };
@@ -110,7 +111,38 @@ async function fetchQuiet(url, opts = {}) {
   }
 }
 
-function tlsConnectOnce(host, extraOpts = {}) {
+/** Follows up to 4 passive HTTP hops starting from http://<domain>/ to detect multi-hop HTTP -> HTTPS redirects accurately.
+ *  Returns { status, redirectsToHttps: true | false | null, finalUrl }.
+ *  - true: redirect chain cleanly transitions to https://
+ *  - false: server answered 2xx over unencrypted HTTP without redirecting to HTTPS
+ *  - null: WAF block (403/429), 5xx, 404, or network timeout (unverified, not penalized as unencrypted HTTP) */
+async function checkHttpRedirect(domain, timeoutMs = 5500) {
+  let url = `http://${domain}/`;
+  let firstStatus = null;
+  for (let hop = 0; hop < 4; hop++) {
+    const r = await fetchQuiet(url, { redirect: 'manual', timeout: timeoutMs });
+    if (hop === 0) firstStatus = r.status;
+    if (!r.status) return { status: firstStatus, redirectsToHttps: null, finalUrl: url };
+    if (r.status >= 300 && r.status < 400 && r.headers.location) {
+      let next;
+      try { next = new URL(r.headers.location, url); } catch { return { status: firstStatus, redirectsToHttps: null, finalUrl: url }; }
+      if (next.protocol === 'https:') {
+        return { status: firstStatus, redirectsToHttps: true, finalUrl: next.href };
+      }
+      if (next.href === url) return { status: firstStatus, redirectsToHttps: null, finalUrl: url };
+      url = next.href;
+      continue;
+    }
+    if (r.status >= 200 && r.status < 300) {
+      return { status: firstStatus, redirectsToHttps: false, finalUrl: url };
+    }
+    // 403/429/404/5xx on port 80 -> WAF or error, cannot confirm unencrypted site serving
+    return { status: firstStatus, redirectsToHttps: null, finalUrl: url };
+  }
+  return { status: firstStatus, redirectsToHttps: null, finalUrl: url };
+}
+
+function tlsConnectOnce(host, extraOpts = {}, timeoutMs = 5000) {
   return new Promise((resolve) => {
     let settled = false;
     const done = (val) => { if (!settled) { settled = true; resolve(val); } };
@@ -122,33 +154,32 @@ function tlsConnectOnce(host, extraOpts = {}) {
         const eph = sock.getEphemeralKeyInfo ? sock.getEphemeralKeyInfo() : null;
         const keyExchange = eph && eph.name ? `${eph.type || ''} ${eph.name}`.trim() : null;
         sock.end();
-        done({ ok: true, protocol, cipher: cipherObj ? cipherObj.name : null, keyExchange });
+        done({ ok: true, protocol, cipher: cipherObj ? cipherObj.name : null, keyExchange, error: null });
       });
-    } catch {
-      done({ ok: false });
+    } catch (e) {
+      done({ ok: false, error: e.code || e.message || 'TLS_ERROR' });
       return;
     }
-    sock.setTimeout(5000, () => { sock.destroy(); done({ ok: false }); });
-    sock.on('error', () => { done({ ok: false }); });
+    sock.setTimeout(timeoutMs, () => { sock.destroy(); done({ ok: false, error: 'TIMEOUT' }); });
+    sock.on('error', (e) => { done({ ok: false, error: e.code || e.message || 'TLS_ERROR' }); });
   });
 }
 
-async function probeTls(domain) {
-  for (const host of [`www.${domain}`, domain]) {
-    const base = await tlsConnectOnce(host);
+async function probeTls(domain, timeoutMs = 5000) {
+  const errors = [];
+  const hosts = domain.split('.').length > 2 ? [domain, `www.${domain}`] : [`www.${domain}`, domain];
+  for (const host of hosts) {
+    const base = await tlsConnectOnce(host, {}, timeoutMs);
     if (base.ok && base.protocol) {
       let postQuantum = false;
       let keyExchange = base.keyExchange;
-      let pqChecked = false;
+      const pqChecked = true;
       if (base.protocol === 'TLSv1.3') {
-        pqChecked = true;
-        const pq = await tlsConnectOnce(host, { minVersion: 'TLSv1.3', ecdhCurve: 'X25519MLKEM768' });
+        const pq = await tlsConnectOnce(host, { minVersion: 'TLSv1.3', ecdhCurve: 'X25519MLKEM768' }, timeoutMs);
         if (pq.ok && pq.protocol === 'TLSv1.3') {
           postQuantum = true;
           keyExchange = 'X25519MLKEM768';
         }
-      } else {
-        pqChecked = true;
       }
       return {
         protocol: base.protocol,
@@ -156,28 +187,47 @@ async function probeTls(domain) {
         keyExchange,
         postQuantum,
         pqChecked,
+        error: null,
         method: 'node-tls-pq',
         host
       };
     }
+    if (base.error) errors.push(base.error);
   }
-  return { protocol: null, cipher: null, keyExchange: null, postQuantum: false, pqChecked: false, method: 'failed', host: null };
+  // Prefer concrete cert error over ENOTFOUND on www.
+  const certErr = errors.find((e) => /CERT|UNABLE_TO_VERIFY|SELF_SIGNED|HOSTNAME|ALTNAME/i.test(e));
+  return {
+    protocol: null,
+    cipher: null,
+    keyExchange: null,
+    postQuantum: false,
+    pqChecked: false,
+    error: certErr || errors[errors.length - 1] || 'FAILED',
+    method: 'failed',
+    host: null
+  };
 }
 
-async function scanDomain(domain, scannedDate) {
-  // 1. Passive DNS
+async function scanTarget(target, scannedDate, opts = {}) {
+  const domain = target.domain;
+  const emailDomain = target.emailDomain || domain;
+  const dnsTimeout = opts.dnsTimeout || 4500;
+  const httpTimeout = opts.httpTimeout || 6000;
+  const tlsTimeout = opts.tlsTimeout || 5000;
+
+  // 1. Passive DNS on the registrable emailDomain (apex)
   const [rootTxt, dmarcTxt, bimiTxt, mtaStsTxt, caaRecs, dnssec] = await Promise.all([
-    resolveTxtSafe(domain),
-    resolveTxtSafe(`_dmarc.${domain}`),
-    resolveTxtSafe(`default._bimi.${domain}`),
-    resolveTxtSafe(`_mta-sts.${domain}`),
-    resolveCaaSafe(domain),
-    checkDnssec(domain)
+    resolveTxtSafe(emailDomain, dnsTimeout),
+    resolveTxtSafe(`_dmarc.${emailDomain}`, dnsTimeout),
+    resolveTxtSafe(`default._bimi.${emailDomain}`, dnsTimeout),
+    resolveTxtSafe(`_mta-sts.${emailDomain}`, dnsTimeout),
+    resolveCaaSafe(emailDomain, dnsTimeout),
+    checkDnssec(emailDomain, dnsTimeout + 500)
   ]);
 
   let mtaStsPolicy = null;
   if (mtaStsTxt.length) {
-    const r = await fetchQuiet(`https://mta-sts.${domain}/.well-known/mta-sts.txt`, { readBody: true, timeout: 5000 });
+    const r = await fetchQuiet(`https://mta-sts.${emailDomain}/.well-known/mta-sts.txt`, { readBody: true, timeout: httpTimeout });
     if (r.ok && r.body) mtaStsPolicy = r.body;
   }
 
@@ -190,40 +240,40 @@ async function scanDomain(domain, scannedDate) {
     issuers: [...new Set(caaRecs.map((c) => c.issue || c.issuewild).filter(Boolean))].slice(0, 4)
   };
 
-  // 2. Passive HTTP->HTTPS redirect, public homepage headers, and TLS handshake
-  const [httpCheck, httpsWww, tlsInfo] = await Promise.all([
-    fetchQuiet(`http://${domain}/`, { redirect: 'manual', timeout: 5500 }),
-    fetchQuiet(`https://www.${domain}/`, { timeout: 6500 }),
-    probeTls(domain)
+  // 2. Passive multi-hop HTTP -> HTTPS redirect, public homepage headers, and TLS handshake
+  const firstHttpsHost = domain.split('.').length > 2 ? domain : `www.${domain}`;
+  const altHttpsHost = firstHttpsHost === domain ? `www.${domain}` : domain;
+
+  const [httpRes, httpsPrimaryTry, tlsInfo] = await Promise.all([
+    checkHttpRedirect(domain, httpTimeout),
+    fetchQuiet(`https://${firstHttpsHost}/`, { timeout: httpTimeout }),
+    probeTls(domain, tlsTimeout)
   ]);
 
-  // Only try apex https://<domain>/ if www failed or had no HSTS
-  let primaryHttps = httpsWww;
-  if (!httpsWww.status || !httpsWww.headers['strict-transport-security']) {
-    const httpsRoot = await fetchQuiet(`https://${domain}/`, { timeout: 5500 });
+  let primaryHttps = httpsPrimaryTry;
+  if (!httpsPrimaryTry.status || !httpsPrimaryTry.headers['strict-transport-security']) {
+    const httpsAlt = await fetchQuiet(`https://${altHttpsHost}/`, { timeout: httpTimeout });
     const scoreResp = (r) => (r.status ? 1 : 0) + (r.headers['strict-transport-security'] ? 4 : 0) + (r.ok ? 2 : 0);
-    if (scoreResp(httpsRoot) > scoreResp(httpsWww)) primaryHttps = httpsRoot;
+    if (scoreResp(httpsAlt) > scoreResp(httpsPrimaryTry)) primaryHttps = httpsAlt;
   }
 
-  const loc = httpCheck.headers.location || '';
-  const httpRedirectsToHttps = httpCheck.status
-    ? Boolean(httpCheck.status >= 300 && httpCheck.status < 400 && /^https:\/\//i.test(loc))
-    : null;
   const headers = parseSecurityHeaders(primaryHttps.headers);
   const headersObserved = Boolean(primaryHttps.status && primaryHttps.status >= 200 && primaryHttps.status < 400);
 
-  // 3. Strictly passive /.well-known/ checks (only if TLS connected — skips unreachable hosts cleanly)
-  let secChosen = { present: false, valid: false, expired: false, malformedExpires: false, contacts: [], expires: null, policy: null, url: null };
+  // 3. Strictly passive /.well-known/ checks (only when TLS connected cleanly)
+  let secChosen = { present: false, valid: false, expired: false, malformedExpires: false, invalidContactScheme: false, contacts: [], expires: null, policy: null, url: null };
   let changePasswordPresent = false;
   let changePasswordStatus = null;
+  let changePasswordLocation = null;
   let passkeyEndpointsPresent = false;
   let passkeyEndpointsStatus = null;
 
   if (tlsInfo.protocol) {
-    const host = tlsInfo.host || `www.${domain}`;
+    const host = tlsInfo.host || firstHttpsHost;
+    const chgUrl = `https://${host}/.well-known/change-password`;
     const [secTxtRes, chgPwd, pkEndp] = await Promise.all([
       fetchQuiet(`https://${host}/.well-known/security.txt`, { readBody: true, timeout: 5000 }),
-      fetchQuiet(`https://${host}/.well-known/change-password`, { redirect: 'manual', timeout: 4500 }),
+      fetchQuiet(chgUrl, { redirect: 'manual', timeout: 4500 }),
       fetchQuiet(`https://${host}/.well-known/passkey-endpoints`, { readBody: true, timeout: 4500 })
     ]);
 
@@ -239,9 +289,8 @@ async function scanDomain(domain, scannedDate) {
     }
 
     changePasswordStatus = chgPwd.status;
-    changePasswordPresent = Boolean(
-      chgPwd.status && ((chgPwd.status >= 200 && chgPwd.status < 300) || (chgPwd.status >= 300 && chgPwd.status < 400 && chgPwd.headers.location && !/404|not-found|error/i.test(chgPwd.headers.location)))
-    );
+    changePasswordLocation = chgPwd.headers.location || null;
+    changePasswordPresent = isValidChangePasswordRedirect(chgPwd.status, changePasswordLocation, chgUrl);
 
     passkeyEndpointsStatus = pkEndp.status;
     if (pkEndp.ok && pkEndp.body) {
@@ -254,6 +303,7 @@ async function scanDomain(domain, scannedDate) {
 
   return {
     domain,
+    emailDomain,
     scannedDate,
     dns: {
       spf: { present: spf.present, mechanism: spf.mechanism, record: spf.record ? spf.record.slice(0, 300) : null },
@@ -264,8 +314,8 @@ async function scanDomain(domain, scannedDate) {
       dnssec
     },
     web: {
-      httpStatus: httpCheck.status,
-      httpRedirectsToHttps,
+      httpStatus: httpRes.status,
+      httpRedirectsToHttps: httpRes.redirectsToHttps,
       httpsStatus: primaryHttps.status,
       httpsUrl: primaryHttps.url,
       headersObserved,
@@ -280,10 +330,18 @@ async function scanDomain(domain, scannedDate) {
     },
     wellKnown: {
       securityTxt: secChosen,
-      changePassword: { present: changePasswordPresent, status: changePasswordStatus },
+      changePassword: { present: changePasswordPresent, status: changePasswordStatus, location: changePasswordPresent ? changePasswordLocation : null },
       passkeyEndpoints: { present: passkeyEndpointsPresent, status: passkeyEndpointsStatus }
     }
   };
+}
+
+function needsRetry(res) {
+  if (!res) return true;
+  if (res.dns && res.dns.dnssec && res.dns.dnssec.validated === null) return true;
+  if (res.web && res.web.tls && !res.web.tls.protocol && /TIMEOUT|ECONNRESET|EAI_AGAIN/i.test(res.web.tls.error || '')) return true;
+  if (res.web && res.web.tls && res.web.tls.protocol && res.web.httpsStatus === null) return true;
+  return false;
 }
 
 async function main() {
@@ -292,7 +350,14 @@ async function main() {
   const scannedAt = new Date().toISOString();
   const scannedDate = scannedAt.slice(0, 10);
 
-  const uniqueDomains = [...new Set(roster.banks.map((b) => b.domain))];
+  const targetsByDomain = new Map();
+  for (const b of roster.banks) {
+    if (!targetsByDomain.has(b.domain)) {
+      targetsByDomain.set(b.domain, { domain: b.domain, emailDomain: b.emailDomain || b.domain });
+    }
+  }
+  const allTargets = [...targetsByDomain.values()];
+
   let results = {};
   if (resume && fs.existsSync(CHECKPOINT_PATH)) {
     try {
@@ -301,19 +366,19 @@ async function main() {
     } catch { results = {}; }
   }
 
-  const todo = uniqueDomains.filter((d) => !results[d]);
+  const todo = allTargets.filter((t) => !results[t.domain]);
   console.log(`Running strictly passive public scans for ${todo.length} unique domains (${roster.banks.length} FDIC banks, concurrency=${CONCURRENCY})...`);
 
   const startMs = Date.now();
   let doneCount = Object.keys(results).length;
-  const total = uniqueDomains.length;
+  const total = allTargets.length;
   fs.mkdirSync(path.dirname(CHECKPOINT_PATH), { recursive: true });
 
   let idx = 0;
   const workers = Array.from({ length: Math.min(CONCURRENCY, todo.length || 1) }, async () => {
     while (idx < todo.length) {
-      const domain = todo[idx++];
-      results[domain] = await scanDomain(domain, scannedDate);
+      const target = todo[idx++];
+      results[target.domain] = await scanTarget(target, scannedDate);
       doneCount++;
       if (doneCount % 250 === 0 || doneCount === total) {
         const secs = Math.round((Date.now() - startMs) / 1000);
@@ -325,12 +390,30 @@ async function main() {
   });
   await Promise.all(workers);
 
+  // Automatic 2nd-pass retry for transient timeouts at lower concurrency and longer timeouts
+  const retryTargets = allTargets.filter((t) => needsRetry(results[t.domain]));
+  if (retryTargets.length > 0 && retryTargets.length <= 500) {
+    console.log(`Retrying ${retryTargets.length} domains with transient timeouts (concurrency=12, timeout=8.5s)...`);
+    let rIdx = 0;
+    const retryWorkers = Array.from({ length: Math.min(12, retryTargets.length) }, async () => {
+      while (rIdx < retryTargets.length) {
+        const target = retryTargets[rIdx++];
+        const retried = await scanTarget(target, scannedDate, { dnsTimeout: 7500, httpTimeout: 8500, tlsTimeout: 8500 });
+        const prev = results[target.domain];
+        // Keep whichever pass observed more concrete signal
+        const scoreObs = (r) => (r.web.tls.protocol ? 4 : 0) + (r.web.httpsStatus ? 2 : 0) + (r.dns.dnssec.validated !== null ? 1 : 0) + (r.dns.spf.present ? 1 : 0);
+        if (scoreObs(retried) >= scoreObs(prev)) results[target.domain] = retried;
+      }
+    });
+    await Promise.all(retryWorkers);
+  }
+
   const out = {
-    schemaVersion: '2.0.0',
+    schemaVersion: '2.1.0',
     scannedAt,
     scannedDate,
     domainCount: Object.keys(results).length,
-    methodologyNote: 'Strictly passive public checks only: public DNS records, passive TLS handshake on port 443, public homepage HTTPS redirect and response headers, and RFC /.well-known/ files. Never probes login forms, credentials, or private portals.',
+    methodologyNote: 'Strictly passive public checks only: public DNS records on the registrable email domain, passive TLS handshake on port 443, multi-hop public homepage HTTPS redirect and response headers, and RFC /.well-known/ files. Never probes login forms, credentials, or private portals.',
     domains: results
   };
   fs.writeFileSync(OUT_PATH, JSON.stringify(out) + '\n');

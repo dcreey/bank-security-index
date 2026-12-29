@@ -91,8 +91,26 @@ test('parseSecurityTxt validates RFC 9116 contacts, future RFC 3339 Expires, mal
   assert.equal(expired.valid, false);
   assert.equal(expired.expired, true);
 
+  const bareEmail = parsers.parseSecurityTxt('Contact: security@bank.example\nExpires: 2028-01-01T00:00:00Z\n', '2026-12-29');
+  assert.equal(bareEmail.present, true);
+  assert.equal(bareEmail.valid, false);
+  assert.equal(bareEmail.invalidContactScheme, true);
+
   const html = parsers.parseSecurityTxt('<!DOCTYPE html><html><body>Not found</body></html>', '2026-12-29');
   assert.equal(html.present, false);
+});
+
+test('isValidChangePasswordRedirect accepts real password redirects and rejects soft-404s and catch-alls', () => {
+  assert.equal(parsers.isValidChangePasswordRedirect(302, 'https://www.bank.example/account/security/change-password', 'https://www.bank.example/.well-known/change-password'), true);
+  assert.equal(parsers.isValidChangePasswordRedirect(301, '/settings/password', 'https://www.bank.example/.well-known/change-password'), true);
+  assert.equal(parsers.isValidChangePasswordRedirect(200, null, 'https://www.bank.example/.well-known/change-password'), false);
+  assert.equal(parsers.isValidChangePasswordRedirect(302, '/', 'https://www.bank.example/.well-known/change-password'), false);
+  assert.equal(parsers.isValidChangePasswordRedirect(302, '/index.html.well-known/change-password', 'https://www.53.com/.well-known/change-password'), false);
+  assert.equal(parsers.isValidChangePasswordRedirect(302, 'https://cards.barclaycardus.com/.well-known/change-password', 'https://www.barclaysus.com/.well-known/change-password'), false);
+  assert.equal(parsers.isValidChangePasswordRedirect(302, 'https://www.prosperitybankusa.com/wp-admin/profile.php', 'https://www.prosperitybankusa.com/.well-known/change-password'), false);
+  assert.equal(parsers.isValidChangePasswordRedirect(302, '/error-404?initialRequestUrl=https%3a%2f%2fwww.firstbankmidwest.com%2f.well-known%2fchange-password', 'https://www.firstbankmidwest.com/.well-known/change-password'), false);
+  assert.equal(parsers.isValidChangePasswordRedirect(302, 'https://ctbconnect.com/wp-content/uploads/2024/10/Change-password.png', 'https://ctbconnect.com/.well-known/change-password'), false);
+  assert.equal(parsers.isValidChangePasswordRedirect(302, 'https://firstsavingsmebane.com.well-known/change-password', 'https://firstsandl.net/.well-known/change-password'), false);
 });
 
 test('parseOpensslTls handles OpenSSL 3.x and 4.x output including post-quantum X25519MLKEM768', () => {
@@ -225,6 +243,23 @@ test('Unverified behind-the-login policies stay unverified rather than guessed',
   assert.equal(res.strictestEnforceableStatus, 'unknown');
   assert.ok(res.tierCounts.unverified > 0);
   assert.ok(res.coveragePct < 100);
+});
+
+test('TLS certificate validation errors score as fail (Tier 1) while transient timeouts remain unverified', () => {
+  const expiredInput = perfectInput();
+  expiredInput.scan.web.tls = { protocol: null, cipher: null, keyExchange: null, postQuantum: false, pqChecked: false, error: 'CERT_HAS_EXPIRED', method: 'failed', host: null };
+  const expiredRes = scoring.scoreBank(expiredInput);
+  const tlsCheckExp = expiredRes.areas.web.checks[0];
+  assert.equal(tlsCheckExp.status, 'fail');
+  assert.equal(tlsCheckExp.tier, 'tier1_passive');
+  assert.ok(tlsCheckExp.summary.includes('CERT_HAS_EXPIRED'));
+
+  const timeoutInput = perfectInput();
+  timeoutInput.scan.web.tls = { protocol: null, cipher: null, keyExchange: null, postQuantum: false, pqChecked: false, error: 'TIMEOUT', method: 'failed', host: null };
+  const timeoutRes = scoring.scoreBank(timeoutInput);
+  const tlsCheckTo = timeoutRes.areas.web.checks[0];
+  assert.equal(tlsCheckTo.status, 'unverified');
+  assert.equal(tlsCheckTo.tier, 'unverified');
 });
 
 // --- 3. Committed dataset integrity & policy citation rules ---

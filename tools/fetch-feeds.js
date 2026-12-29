@@ -77,18 +77,21 @@ function cleanDomain(raw) {
     .split(/[/?#]/)[0]
     .replace(/:\d+$/, '')
     .replace(/\.+$/, '')
-    .replace(/^www\./, '');
+    .replace(/^w{2,4}\./, ''); // fixes FDIC typos like wwww.colobank.com & wwww.queenstownbank.com
   if (!s || !s.includes('.') || /[^a-z0-9.-]/.test(s) || s.startsWith('-') || s.startsWith('.')) return '';
   const parts = s.split('.');
   if (parts.some((p) => !p.length) || parts[parts.length - 1].length < 2) return '';
   return s;
 }
 
+const MULTI_PART_TLDS = new Set(['com.pr', 'co.uk', 'org.uk', 'com.mx', 'com.br', 'com.au', 'co.jp', 'us.com']);
+
 function registrableDomain(host) {
   const parts = host.split('.');
   if (parts.length <= 2) return host;
-  // Standard U.S. banking domains (.com, .bank, .net, .org, .us, .co, .io)
-  return parts.slice(-2).join('.');
+  const last2 = parts.slice(-2).join('.');
+  if (MULTI_PART_TLDS.has(last2) && parts.length >= 3) return parts.slice(-3).join('.');
+  return last2;
 }
 
 function extractHost(urlStr) {
@@ -141,19 +144,25 @@ function buildDiscloseIndex(programs) {
   return byDomain;
 }
 
+// Only match bank-wide bounty scope entries (exact apex domain, www.<domain>, or wildcard *.<domain>).
+// Rejects white-labeled SaaS vendor subdomains like newaccounts-admin.<bank>.com or billpay.<bank>.com
+// that belong to a third-party banking vendor's bounty program rather than the bank itself.
 function buildBountyIndex(lines) {
-  const byReg = new Map();
-  for (const line of lines) {
-    const clean = cleanDomain(line.replace(/^\*\./, ''));
+  const byApex = new Map();
+  for (const rawLine of lines) {
+    const line = rawLine.trim().toLowerCase();
+    if (!line) continue;
+    const isWild = line.startsWith('*.');
+    const clean = cleanDomain(isWild ? line.slice(2) : line);
     if (!clean) continue;
     const reg = registrableDomain(clean);
-    for (const key of new Set([clean, reg])) {
-      if (!byReg.has(key)) byReg.set(key, []);
-      const arr = byReg.get(key);
-      if (arr.length < 5 && !arr.includes(line)) arr.push(line);
-    }
+    // Must be the registrable domain itself (either apex, www.<apex>, or *.<apex>)
+    if (clean !== reg) continue;
+    if (!byApex.has(reg)) byApex.set(reg, []);
+    const arr = byApex.get(reg);
+    if (arr.length < 5 && !arr.includes(rawLine.trim())) arr.push(rawLine.trim());
   }
-  return byReg;
+  return byApex;
 }
 
 function domainsFor(bank) {
@@ -215,12 +224,14 @@ async function main() {
     const type = ov.type || (d.OFFDOM === 0 ? 'online' : 'retail');
     const brand = ov.brand || String(d.NAME || '').trim();
 
+    const emailDomain = ov.emailDomain || registrableDomain(domain);
     const bankEntry = {
       cert,
       fedRssd: String(d.FED_RSSD || ''),
       brand,
       type,
       domain,
+      emailDomain,
       altDomains
     };
     rosterBanks.push(bankEntry);
