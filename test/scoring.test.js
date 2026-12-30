@@ -444,6 +444,11 @@ test('An override under the wrong registry number fails the build unless it is l
   assert.equal(validateOverrideNames({ 'fdic-1': { brand: 'Charles Schwab Premier Bank' } }, feed).length, 1);
   assert.equal(validateOverrideNames({ 'fdic-2': { brand: 'Huntington Bank' } }, feed).length, 0);
   assert.equal(validateOverrideNames({ 'fdic-3': { brand: 'M&T Bank' } }, feed).length, 1);
+  // A wrong name in brackets, or two same-named banks swapped, is caught too.
+  assert.equal(validateOverrideNames({ 'fdic-1': { brand: 'ServisFirst Bank (Schwab)' } }, feed).length, 1);
+  const twins = { 'fdic-4': { fdic: { legalName: 'Union Savings Bank', city: 'Freeport', state: 'IL' } }, 'fdic-5': { fdic: { legalName: 'Union Savings Bank', city: 'Cincinnati', state: 'OH' } } };
+  assert.equal(validateOverrideNames({ 'fdic-4': { brand: 'Union Savings Bank (Freeport, IL)' }, 'fdic-5': { brand: 'Union Savings Bank (Cincinnati, OH)' } }, twins).length, 0);
+  assert.equal(validateOverrideNames({ 'fdic-5': { brand: 'Union Savings Bank (Freeport, IL)' }, 'fdic-4': { brand: 'Union Savings Bank (Cincinnati, OH)' } }, twins).length, 2);
   const ex = (legalName, reason) => validateOverrideNames({ 'fdic-3': { brand: 'M&T Bank', nameException: { legalName, reason } } }, feed);
   assert.equal(ex('Manufacturers and Traders Trust Company', 'Consumer name').length, 0);
   assert.equal(ex('Manufacturers and Traders Trust Company', '').length, 1);

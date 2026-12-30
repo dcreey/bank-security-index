@@ -59,7 +59,6 @@ const GENERIC_NAME_WORDS = new Set(['bank', 'banking', 'national', 'association'
 
 function nameWords(name) {
   return String(name || '').toLowerCase()
-    .replace(/\([^)]*\)/g, ' ')
     .replace(/[.'’]/g, '')
     .split(/[^a-z0-9]+/)
     .map((w) => w.replace(/(.)bank$/, '$1'))
@@ -67,14 +66,15 @@ function nameWords(name) {
 }
 
 /** Overrides whose brand isn't the institution the registry has under that number (e.g. a mistyped FDIC cert).
- *  Every identifying word of the brand must be in the registry's legal name, or the override must carry a
+ *  Every identifying word of the brand must be in the registry's legal name, city or state, or the override must carry a
  *  nameException with the exact legal name it was checked against and the reason. */
 function validateOverrideNames(overrides, feedBanks) {
   const errors = [];
   for (const [id, ov] of Object.entries(overrides || {})) {
     if (!ov.brand) continue;
     const feed = (feedBanks && feedBanks[id]) || {};
-    const legalName = (feed.fdic || feed.ncua || {}).legalName;
+    const reg = feed.fdic || feed.ncua || {};
+    const legalName = reg.legalName;
     if (!legalName) { errors.push(`${id}: no registry name to compare "${ov.brand}" with`); continue; }
     const ex = ov.nameException;
     if (ex) {
@@ -82,8 +82,9 @@ function validateOverrideNames(overrides, feedBanks) {
       continue;
     }
     const legalWords = new Set(nameWords(legalName));
+    const known = new Set([...legalWords, ...nameWords(reg.city), ...nameWords(reg.state)]);
     const brandWords = nameWords(ov.brand);
-    if (!brandWords.length || brandWords.some((w) => !legalWords.has(w))) errors.push(`${id}: brand "${ov.brand}" doesn't match the registry's legal name "${legalName}"`);
+    if (!brandWords.some((w) => legalWords.has(w)) || brandWords.some((w) => !known.has(w))) errors.push(`${id}: brand "${ov.brand}" doesn't match the registry's legal name "${legalName}"`);
   }
   return errors;
 }
