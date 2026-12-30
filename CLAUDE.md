@@ -1,6 +1,6 @@
 # U.S. Bank Cybersecurity Readiness Index
 
-See README.md for the scoring rubric, evidence tiers, and data pipeline. `npm test` runs the deterministic scoring, schema, passive-parser, and URL/AI-copy unit tests (zero npm dependencies, Node 22+).
+See README.md for the scoring rubric, evidence tiers, and data pipeline. `npm test` runs the deterministic scoring, schema, passive-parser, and URL/AI-copy unit tests (zero npm dependencies, Node 22+). `npm run test:extract` is the smoke test of the local policy extraction tools, with a tiny stand-in model (needs `.venv-mlx` from `requirements-mlx.txt`).
 
 Data layout:
 - `data/overrides.json` — curated consumer brand names and primary consumer domains where FDIC or NCUA legal records differ

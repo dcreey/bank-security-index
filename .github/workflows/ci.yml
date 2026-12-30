@@ -1,5 +1,5 @@
 # Checks every pull request and push to main: syntax, unit tests (scoring, weakest-link caps, schema, evidence integrity),
-# JSON parsing, static site build, fast browser smoke tests, and the lab's 375px phone check (rule 24).
+# JSON parsing, static site build, fast browser smoke tests, a smoke test of the local policy extraction tools, and the lab's 375px phone check (rule 24).
 name: CI
 on:
   pull_request:
@@ -49,6 +49,39 @@ jobs:
           package-manager-cache: false
       - name: Build and run browser smoke tests
         run: sh build.sh && npm run test:smoke
+
+  # The policy extraction runs on an Apple silicon Mac. This runs on Linux, where a runner starts at once: the same
+  # pinned packages, plus MLX's own Linux backend (mlx[cpu], at the version mlx is pinned to). See test/extract-smoke.py
+  # for what is real and what is faked.
+  extract:
+    name: Smoke tests (policy extraction)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
+          enable-cache: false
+      - name: The pinned packages can be installed together on a Mac
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '15.0'
+        run: >-
+          uv pip compile --python-platform aarch64-apple-darwin --python-version 3.12 --only-binary :all:
+          requirements-mlx.txt > /dev/null
+      - name: Install the pinned packages
+        run: |
+          uv venv --python 3.12 .venv-mlx
+          uv pip install --python .venv-mlx/bin/python -r requirements-mlx.txt 'mlx[cpu]'
+          uv pip check --python .venv-mlx/bin/python
+      - name: Run the policy extraction smoke test
+        run: npm run test:extract
 
   phone:
     name: Every page fits a phone

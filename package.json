@@ -16,6 +16,7 @@
     "build": "sh build.sh",
     "test": "node --test test/*.test.js",
     "test:smoke": "node test/e2e.mjs --smoke",
+    "test:extract": ".venv-mlx/bin/python test/extract-smoke.py",
     "test:e2e": "node test/e2e.mjs",
     "check": "for f in tools/*.js lib/*.js site/*.js test/*.js test/*.mjs; do node --check \"$f\" || exit 1; done"
   },
