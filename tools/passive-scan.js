@@ -170,7 +170,11 @@ async function probeTls(domain, timeoutMs = 5000) {
   const errors = [];
   const hosts = domain.split('.').length > 2 ? [domain, `www.${domain}`] : [`www.${domain}`, domain];
   for (const host of hosts) {
-    const base = await tlsConnectOnce(host, {}, timeoutMs);
+    let base = await tlsConnectOnce(host, {}, timeoutMs);
+    // Retry over IPv4 explicitly when default dual-stack connect times out (avoids broken AAAA routes)
+    if (!base.ok && base.error === 'TIMEOUT') {
+      base = await tlsConnectOnce(host, { family: 4 }, timeoutMs + 2500);
+    }
     if (base.ok && base.protocol) {
       let postQuantum = false;
       let keyExchange = base.keyExchange;
@@ -262,7 +266,7 @@ async function scanTarget(target, scannedDate, opts = {}) {
   let headersObserved = Boolean(primaryHttps.status && primaryHttps.status >= 200 && primaryHttps.status < 400);
   // Polite passive fallback when homepage WAF returns 403/429: check /robots.txt (explicitly intended for bots)
   // to observe site-wide HSTS and browser security headers without spoofing a browser or bypassing bot checks.
-  if (!headersObserved && tlsInfo.protocol && (primaryHttps.status === 403 || primaryHttps.status === 429)) {
+  if (!headersObserved && tlsInfo.protocol && (!primaryHttps.status || primaryHttps.status === 403 || primaryHttps.status === 429)) {
     const robotsHost = tlsInfo.host || firstHttpsHost;
     const rob = await fetchQuiet(`https://${robotsHost}/robots.txt`, { timeout: 4500 });
     if (rob.status && rob.status >= 200 && rob.status < 400) {
@@ -363,6 +367,7 @@ async function main() {
   const roster = JSON.parse(fs.readFileSync(ROSTER_PATH, 'utf8'));
   const resume = process.argv.includes('--resume');
   const onlyMissing = process.argv.includes('--only-missing');
+  const retryTimeouts = process.argv.includes('--retry-timeouts');
   const scannedAt = new Date().toISOString();
   const scannedDate = scannedAt.slice(0, 10);
 
@@ -375,14 +380,17 @@ async function main() {
   const allTargets = [...targetsByDomain.values()];
 
   let results = {};
-  if (onlyMissing && fs.existsSync(OUT_PATH)) {
+  if ((onlyMissing || retryTimeouts) && fs.existsSync(OUT_PATH)) {
     try {
       const existing = JSON.parse(fs.readFileSync(OUT_PATH, 'utf8')).domains || {};
       // Keep only domains still in the active roster
       for (const t of allTargets) {
-        if (existing[t.domain]) results[t.domain] = existing[t.domain];
+        if (existing[t.domain]) {
+          if (retryTimeouts && needsRetry(existing[t.domain])) continue;
+          results[t.domain] = existing[t.domain];
+        }
       }
-      console.log(`Reusing ${Object.keys(results).length} existing domain scans (--only-missing)...`);
+      console.log(`Reusing ${Object.keys(results).length} existing domain scans (${retryTimeouts ? '--retry-timeouts' : '--only-missing'})...`);
     } catch { results = {}; }
   }
   if (resume && fs.existsSync(CHECKPOINT_PATH)) {

@@ -2827,6 +2827,93 @@
           "verifiedDate": "2026-12-30"
         }
       }
+    },
+    "huntington.com": {
+      "brand": "Huntington Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Huntington Mobile Banking (Apple App Store US)",
+          "sourceUrl": "https://apps.apple.com/us/app/huntington-mobile-banking/id441599004",
+          "quote": "• Activate real-time account alert messages†† with Huntington Heads Up®.",
+          "contentSha256": "a356fc5d5979b67f515cbe2633c922fd818d588449df38fecb392024d2ae2986",
+          "verifiedDate": "2026-12-30"
+        }
+      }
+    },
+    "bmo.com": {
+      "brand": "BMO Harris Central National Association",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "BMO Digital Banking (Apple App Store US)",
+          "sourceUrl": "https://apps.apple.com/us/app/bmo-digital-banking/id538891526",
+          "quote": "• Turn your debit or ATM card on and off and get real time alerts⁴ – with BMO Card Monitor",
+          "contentSha256": "fc670a5aee78f639d37a999b6eeea35d3139287062c311bc27c6c234b1c14d14",
+          "verifiedDate": "2026-12-30"
+        }
+      },
+      "charters": [
+        "fdic-16571"
+      ]
+    },
+    "flagstar.com": {
+      "brand": "Flagstar Bank, National Association",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Flagstar Mobile Banking (Apple App Store US)",
+          "sourceUrl": "https://apps.apple.com/us/app/flagstar-mobile-banking/id972805390",
+          "quote": "- Mobile Alerts - Stay in touch with your finances by using account and security alerts.",
+          "contentSha256": "b38c689b52798d5faeb319cc8b11ac04e2132db00f37a51316f24818ef0e2957",
+          "verifiedDate": "2026-12-30"
+        }
+      }
+    },
+    "umb.com": {
+      "brand": "UMB Bank, National Association",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "UMB Mobile (Apple App Store US)",
+          "sourceUrl": "https://apps.apple.com/us/app/umb-mobile/id446955885",
+          "quote": "• Set up and receive important account and security alerts",
+          "contentSha256": "64747de5fe3cf59ed59ffbc0841762308644e5546f9cd3dbbaee70d213665047",
+          "verifiedDate": "2026-12-30"
+        }
+      }
+    },
+    "golden1.com": {
+      "brand": "Golden 1 Credit Union",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Golden 1 Mobile (Apple App Store US)",
+          "sourceUrl": "https://apps.apple.com/us/app/golden-1-mobile/id473282264",
+          "quote": "• Budgeting tools: Track spending, set budgets, and stay informed with helpful insights and customizable Alerts.",
+          "contentSha256": "49562fed1734d6a6563f24c9b27da3a2da76712a615da99b568d5e00a846dea6",
+          "verifiedDate": "2026-12-30"
+        }
+      }
+    },
+    "busey.com": {
+      "brand": "Busey Bank",
+      "claims": {
+        "securityAlerts": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Busey Mobile (Apple App Store US)",
+          "sourceUrl": "https://apps.apple.com/us/app/busey-mobile/id6746769982",
+          "quote": "- Set up, manage, and receive customizable account and security alerts",
+          "contentSha256": "0739a1e6a903a4b2db159e1731c0c6b2e249c3feb8f9520a656459675e416052",
+          "verifiedDate": "2026-12-30"
+        }
+      }
     }
   },
   "banks": {}
