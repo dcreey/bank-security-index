@@ -368,6 +368,9 @@ async function main() {
   const resume = process.argv.includes('--resume');
   const onlyMissing = process.argv.includes('--only-missing');
   const retryTimeouts = process.argv.includes('--retry-timeouts');
+  // --domains a.com,b.com: scan just these (still in the roster), keeping every other saved scan as it is.
+  const domainsArg = process.argv.indexOf('--domains');
+  const onlyDomains = domainsArg >= 0 ? new Set(String(process.argv[domainsArg + 1] || '').split(',').filter(Boolean)) : null;
   const scannedAt = new Date().toISOString();
   const scannedDate = scannedAt.slice(0, 10);
 
@@ -380,17 +383,20 @@ async function main() {
   const allTargets = [...targetsByDomain.values()];
 
   let results = {};
-  if ((onlyMissing || retryTimeouts) && fs.existsSync(OUT_PATH)) {
+  let saved = null;
+  if ((onlyMissing || retryTimeouts || onlyDomains) && fs.existsSync(OUT_PATH)) {
     try {
-      const existing = JSON.parse(fs.readFileSync(OUT_PATH, 'utf8')).domains || {};
+      saved = JSON.parse(fs.readFileSync(OUT_PATH, 'utf8'));
+      const existing = saved.domains || {};
       // Keep only domains still in the active roster
       for (const t of allTargets) {
         if (existing[t.domain]) {
+          if (onlyDomains && onlyDomains.has(t.domain)) continue;
           if (retryTimeouts && needsRetry(existing[t.domain])) continue;
           results[t.domain] = existing[t.domain];
         }
       }
-      console.log(`Reusing ${Object.keys(results).length} existing domain scans (${retryTimeouts ? '--retry-timeouts' : '--only-missing'})...`);
+      console.log(`Reusing ${Object.keys(results).length} existing domain scans (${onlyDomains ? '--domains' : retryTimeouts ? '--retry-timeouts' : '--only-missing'})...`);
     } catch { results = {}; }
   }
   if (resume && fs.existsSync(CHECKPOINT_PATH)) {
@@ -401,7 +407,7 @@ async function main() {
     } catch { /* ignore */ }
   }
 
-  const todo = allTargets.filter((t) => !results[t.domain]);
+  const todo = allTargets.filter((t) => (onlyDomains ? onlyDomains.has(t.domain) : !results[t.domain]));
   console.log(`Running strictly passive public scans for ${todo.length} unique domains (${roster.banks.length} FDIC banks, concurrency=${CONCURRENCY})...`);
 
   const startMs = Date.now();
@@ -426,7 +432,7 @@ async function main() {
   await Promise.all(workers);
 
   // Automatic 2nd-pass retry for transient timeouts at lower concurrency and longer timeouts
-  const retryTargets = allTargets.filter((t) => needsRetry(results[t.domain]));
+  const retryTargets = (onlyDomains ? todo : allTargets).filter((t) => needsRetry(results[t.domain]));
   if (retryTargets.length > 0 && retryTargets.length <= 500) {
     console.log(`Retrying ${retryTargets.length} domains with transient timeouts (concurrency=12, timeout=8.5s)...`);
     let rIdx = 0;
@@ -445,8 +451,8 @@ async function main() {
 
   const out = {
     schemaVersion: '2.1.0',
-    scannedAt,
-    scannedDate,
+    scannedAt: onlyDomains && saved ? saved.scannedAt : scannedAt,
+    scannedDate: onlyDomains && saved ? saved.scannedDate : scannedDate,
     domainCount: Object.keys(results).length,
     methodologyNote: 'Strictly passive public checks only: public DNS records on the registrable email domain, passive TLS handshake on port 443, multi-hop public homepage HTTPS redirect and response headers, and RFC /.well-known/ files. Never probes login forms, credentials, or private portals.',
     domains: results

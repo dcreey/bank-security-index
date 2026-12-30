@@ -54,6 +54,40 @@ function validatePolicies(policies) {
   return errors;
 }
 
+// Words that say what kind of institution it is, not which one.
+const GENERIC_NAME_WORDS = new Set(['bank', 'banking', 'national', 'association', 'na', 'ssb', 'fsb', 'the', 'of', 'and', 'credit', 'union', 'federal', 'trust', 'company', 'co', 'inc']);
+
+function nameWords(name) {
+  return String(name || '').toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[.'’]/g, '')
+    .split(/[^a-z0-9]+/)
+    .map((w) => w.replace(/(.)bank$/, '$1'))
+    .filter((w) => w && !GENERIC_NAME_WORDS.has(w));
+}
+
+/** Overrides whose brand isn't the institution the registry has under that number (e.g. a mistyped FDIC cert).
+ *  Every identifying word of the brand must be in the registry's legal name, or the override must carry a
+ *  nameException with the exact legal name it was checked against and the reason. */
+function validateOverrideNames(overrides, feedBanks) {
+  const errors = [];
+  for (const [id, ov] of Object.entries(overrides || {})) {
+    if (!ov.brand) continue;
+    const feed = (feedBanks && feedBanks[id]) || {};
+    const legalName = (feed.fdic || feed.ncua || {}).legalName;
+    if (!legalName) { errors.push(`${id}: no registry name to compare "${ov.brand}" with`); continue; }
+    const ex = ov.nameException;
+    if (ex) {
+      if (ex.legalName !== legalName || !String(ex.reason || '').trim()) errors.push(`${id}: nameException for "${ov.brand}" needs a reason and the registry's current name, "${legalName}"`);
+      continue;
+    }
+    const legalWords = new Set(nameWords(legalName));
+    const brandWords = nameWords(ov.brand);
+    if (!brandWords.length || brandWords.some((w) => !legalWords.has(w))) errors.push(`${id}: brand "${ov.brand}" doesn't match the registry's legal name "${legalName}"`);
+  }
+  return errors;
+}
+
 function mergePolicy(policies, inst) {
   const rawDomEntry = (policies.byDomain && policies.byDomain[inst.domain]) || null;
   // Honor optional charter allowlist on byDomain entries so 1-office commercial/sweep sister charters
@@ -88,6 +122,7 @@ function toSummary(full) {
     state: full.state,
     regulator: full.regulator,
     assetsBillions: full.assetsBillions,
+    ...(full.notScanned ? { notScanned: full.notScanned } : {}),
     score: full.score,
     uncappedScore: full.uncappedScore,
     publicHygieneScore: full.publicHygieneScore,
@@ -126,6 +161,12 @@ function buildAll() {
     throw new Error('Policy citation validation failed:\n  ' + policyErrors.join('\n  '));
   }
 
+  const overrides = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/overrides.json'), 'utf8')).overrides;
+  const overrideErrors = validateOverrideNames(overrides, feeds.banks);
+  if (overrideErrors.length) {
+    throw new Error('Override name check failed:\n  ' + overrideErrors.join('\n  '));
+  }
+
   const scanByDomain = scans.domains || {};
   const scanByCert = scans.banks || {};
 
@@ -145,8 +186,10 @@ function buildAll() {
     return full;
   });
 
-  // Deterministic ordering: highest public hygiene (apples-to-apples nationwide), then overall score, then largest assets
+  // Deterministic ordering: highest public hygiene (apples-to-apples nationwide), then overall score, then largest assets.
+  // Institutions we couldn't scan have no score and come last.
   fullBanks.sort((a, b) =>
+    (Boolean(a.notScanned) - Boolean(b.notScanned)) ||
     (b.publicHygieneScore - a.publicHygieneScore) ||
     (b.score - a.score) ||
     ((b.assetsBillions || 0) - (a.assetsBillions || 0)) ||
@@ -162,10 +205,17 @@ function buildAll() {
   }
 
   const count = summaries.length;
+  const scanned = summaries.filter((b) => !b.notScanned);
+  const mean = (field) => (scanned.length ? Math.round(scanned.reduce((s, b) => s + b[field], 0) / scanned.length) : 0);
+  const scoresAsc = scanned.map((b) => b.score).sort((a, b) => a - b);
+  const mid = scoresAsc.length >> 1;
+  const medianScore = !scoresAsc.length ? 0 : scoresAsc.length % 2 ? scoresAsc[mid] : (scoresAsc[mid - 1] + scoresAsc[mid]) / 2;
   const fdicCount = summaries.filter((b) => b.institutionType === 'bank').length;
   const ncuaCount = summaries.filter((b) => b.institutionType === 'credit-union').length;
   const stats = {
     bankCount: count,
+    scannedCount: scanned.length,
+    notScannedCount: count - scanned.length,
     fdicBankCount: fdicCount,
     ncuaCreditUnionCount: ncuaCount,
     totalActiveFdic: roster.totalActiveFdic || fdicCount,
@@ -179,6 +229,7 @@ function buildAll() {
     communityCount: summaries.filter((b) => b.sizeTier === 'community').length,
     phishingResistantCount: summaries.filter((b) => b.bestFactor === 'phishing-resistant').length,
     hardwareKeyCount: summaries.filter((b) => b.hardwareKey).length,
+    knownLoginCount: summaries.filter((b) => b.bestFactor !== 'none-documented').length,
     appOrTokenCount: summaries.filter((b) => b.bestFactor === 'app-or-token').length,
     smsOnlyCount: summaries.filter((b) => b.bestFactor === 'sms-voice-email').length,
     strongEnforceableCount: summaries.filter((b) => b.strictestEnforceableStatus === 'strong').length,
@@ -190,9 +241,10 @@ function buildAll() {
     tls13Count: summaries.filter((b) => b.tls13).length,
     postQuantumTlsCount: summaries.filter((b) => b.postQuantum).length,
     validSecurityTxtCount: summaries.filter((b) => b.validSecTxt).length,
-    avgScore: count ? Math.round(summaries.reduce((s, b) => s + b.score, 0) / count) : 0,
-    avgPublicHygiene: count ? Math.round(summaries.reduce((s, b) => s + b.publicHygieneScore, 0) / count) : 0,
-    avgCoveragePct: count ? Math.round(summaries.reduce((s, b) => s + b.coveragePct, 0) / count) : 0
+    avgScore: mean('score'),
+    medianScore,
+    avgPublicHygiene: mean('publicHygieneScore'),
+    avgCoveragePct: mean('coveragePct')
   };
 
   const shards = {};
@@ -243,8 +295,8 @@ if (require.main === module) {
   if (!shardsOnly) {
     const idxMb = (fs.statSync(outPath).size / (1024 * 1024)).toFixed(2);
     console.log(`Built ${outPath} (${idxMb} MB) + ${SHARD_COUNT} detail shards in ${path.relative(ROOT, shardsDir)}/`);
-    console.log(`  Institutions: ${s.bankCount} (${s.fdicBankCount} FDIC banks + ${s.ncuaCreditUnionCount} NCUA credit unions)`);
-    console.log(`  Avg Score: ${s.avgScore}/100 | Avg Public Hygiene: ${s.avgPublicHygiene}% | Avg Coverage: ${s.avgCoveragePct}%`);
+    console.log(`  Institutions: ${s.bankCount} (${s.fdicBankCount} FDIC banks + ${s.ncuaCreditUnionCount} NCUA credit unions); ${s.notScannedCount} not scanned`);
+    console.log(`  Avg Score: ${s.avgScore}/100 | Median: ${s.medianScore} | Avg Public Hygiene: ${s.avgPublicHygiene}% | Avg Coverage: ${s.avgCoveragePct}%`);
     console.log(`  DMARC p=reject: ${s.dmarcRejectCount}/${s.bankCount} | TLS 1.3: ${s.tls13Count}/${s.bankCount} | PQ ML-KEM: ${s.postQuantumTlsCount}/${s.bankCount} | Valid security.txt: ${s.validSecurityTxtCount}/${s.bankCount}`);
     console.log(`  Passkeys/Security Key: ${s.phishingResistantCount} | App/Token: ${s.appOrTokenCount} | SMS-only: ${s.smsOnlyCount}`);
   } else {
@@ -252,4 +304,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { buildAll, validatePolicies, shardId, sizeTierOf, SHARD_COUNT };
+module.exports = { buildAll, validatePolicies, validateOverrideNames, shardId, sizeTierOf, SHARD_COUNT };
