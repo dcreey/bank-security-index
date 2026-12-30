@@ -16,6 +16,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { DatabaseSync } = require('node:sqlite');
 const { writeLinePerEntryJson } = require('./json-format');
 
@@ -40,6 +41,7 @@ const DOMAINS_ARG = argVal('--domains', null);
 const MAX_PAGES = Math.max(1, Math.min(15, parseInt(argVal('--max-pages', '5'), 10)));
 const CONCURRENCY = Math.max(1, Math.min(48, parseInt(argVal('--concurrency', '36'), 10)));
 const REFRESH = process.argv.includes('--refresh');
+const ONLY_MISSING = process.argv.includes('--only-missing');
 const STORE_HTML = process.argv.includes('--store-html');
 
 function openDb() {
@@ -150,8 +152,8 @@ function isAllowedByRobots(urlStr, disallows) {
   }
 }
 
-const HIGH_SIGNAL_PATH_RE = /(passkey|fido|yubikey|security[-_]?key|hardware[-_]?key|two[-_]?factor|two[-_]?step|multi[-_]?factor|\/mfa(?:\/|$|\.)|\/2fa(?:\/|$|\.)|authenticator|authentication|data[-_]?sharing|open[-_]?banking|account[-_]?linking|third[-_]?party|linked[-_]?app|control[-_]?tower|control[-_]?hub|my[-_]?controls|transfer[-_]?lock|security[-_]?code|verification[-_]?code)/i;
-const MED_SIGNAL_PATH_RE = /(security[-_]?center|online[-_]?security|digital[-_]?security|mobile[-_]?security|security[-_]?matters|protect[-_]?yourself|how[-_]?you[-_]?can[-_]?protect|account[-_]?alert|manage[-_]?alert|security[-_]?alert|fraud[-_]?and[-_]?security|privacy[-_]?security|\/security(?:\/|$|\.)|digital[-_]?banking|online[-_]?banking|fraud[-_]?protection|account[-_]?protection)/i;
+const HIGH_SIGNAL_PATH_RE = /(passkey|fido|yubikey|security[-_]?key|hardware[-_]?key|two[-_]?factor|two[-_]?step|multi[-_]?factor|\/mfa(?:\/|$|\.)|\/2fa(?:\/|$|\.)|authenticator|authentication|data[-_]?sharing|open[-_]?banking|account[-_]?linking|third[-_]?party|linked[-_]?app|control[-_]?tower|control[-_]?hub|my[-_]?controls|transfer[-_]?lock|security[-_]?code|verification[-_]?code|schwabsafe)/i;
+const MED_SIGNAL_PATH_RE = /(security[-_]?center|security[-_]?and[-_]?fraud|fraud[-_]?and[-_]?security|fraud[-_]?center|online[-_]?security|digital[-_]?security|mobile[-_]?security|security[-_]?matters|protect[-_]?yourself|how[-_]?you[-_]?can[-_]?protect|account[-_]?alert|manage[-_]?alert|security[-_]?alert|privacy[-_]?security|\/security(?:\/|$|\.)|digital[-_]?banking|online[-_]?banking|fraud[-_]?protection|account[-_]?protection|help[-_]?center|\/faq(?:s)?(?:\/|$|\.)|\/support(?:\/|$|\.))/i;
 const AVOID_PATH_RE = /(\.(?:pdf|jpg|jpeg|png|gif|svg|webp|zip|mp4|mp3|doc|docx|xls|xlsx|css|js|xml|ico)(?:$|\?)|\/(?:careers|investor|press|newsroom|mortgage|auto[-_]?loan|credit[-_]?card[-_]?apply|locations|branches|atm|espanol|\/es\/|\/fr\/|\/ca\/|\/uk\/|login|signin|sign-in|logon|enroll|apply)\b)/i;
 
 function scoreCandidateUrl(urlStr, anchorText = '') {
@@ -206,7 +208,7 @@ function htmlToCleanText(html) {
   return { title, text: body };
 }
 
-function extractLinksFromHtml(html, baseUrl, domain) {
+function extractLinksFromHtml(html, baseUrl, domain, extraAllowedDomains = null) {
   const found = [];
   const re = /<a\b[^>]*href\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>([\s\S]*?)<\/a>/gi;
   let m;
@@ -217,7 +219,8 @@ function extractLinksFromHtml(html, baseUrl, domain) {
       const abs = new URL(rawHref, baseUrl);
       abs.hash = '';
       const urlStr = abs.toString();
-      if (!sameSite(urlStr, domain)) continue;
+      const okSite = sameSite(urlStr, domain) || (extraAllowedDomains && [...extraAllowedDomains].some((d) => sameSite(urlStr, d)));
+      if (!okSite) continue;
       const anchor = m[3].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
       found.push({ url: urlStr, anchor });
     } catch { /* ignore bad href */ }
@@ -225,13 +228,13 @@ function extractLinksFromHtml(html, baseUrl, domain) {
   return found;
 }
 
-function extractUrlsFromSitemap(xml, domain) {
+function extractUrlsFromSitemap(xml, domain, extraAllowedDomains = null) {
   const locs = [];
   const re = /<loc>\s*([^<]+?)\s*<\/loc>/gi;
   let m;
   while ((m = re.exec(xml)) !== null) {
     const u = m[1].trim().replace(/&amp;/g, '&');
-    if (sameSite(u, domain)) locs.push(u);
+    if (sameSite(u, domain) || (extraAllowedDomains && [...extraAllowedDomains].some((d) => sameSite(u, d)))) locs.push(u);
   }
   return locs;
 }
@@ -271,7 +274,11 @@ async function fetchSafe(url, opts = {}) {
       }
       chunks.push(value);
     }
-    const body = Buffer.concat(chunks).toString('utf8');
+    let buf = Buffer.concat(chunks);
+    if (opts.allowGzip && (url.toLowerCase().endsWith('.gz') || ct.includes('gzip')) && buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
+      try { buf = zlib.gunzipSync(buf); } catch { /* fall back to raw */ }
+    }
+    const body = buf.toString('utf8');
     return { status: res.status, finalUrl: res.url, contentType: ct, etag, lastModified, body };
   } catch (err) {
     return { status: 0, finalUrl: url, error: err.message, body: '' };
@@ -298,15 +305,22 @@ async function crawlDomain(domain, db, stmts, fetchedDate) {
   }
   const { disallows, sitemaps } = robots.status === 200 ? parseRobots(robots.body) : { disallows: [], sitemaps: [] };
 
-  // 2. Discover candidate URLs from sitemap.xml (capped to at most 4 child sitemaps)
+  // 2. Discover candidate URLs from sitemap.xml (including .xml.gz and cross-brand sitemaps declared in robots.txt)
   let sitemapUrlsFound = 0;
-  const sitemapSeeds = sitemaps.length ? sitemaps.slice(0, 3) : [`${baseOrigin}/sitemap.xml`];
+  const extraAllowedDomains = new Set();
+  for (const smUrl of sitemaps) {
+    try {
+      const h = new URL(smUrl).hostname.toLowerCase();
+      if (!sameSite(smUrl, domain)) extraAllowedDomains.add(registrableDomain(h));
+    } catch { /* ignore */ }
+  }
+  const sitemapSeeds = sitemaps.length ? sitemaps.slice(0, 3) : [`${baseOrigin}/sitemap.xml`, `${baseOrigin}/sitemap_index.xml`];
   const childSitemaps = [];
   for (const smUrl of sitemapSeeds) {
-    if (!sameSite(smUrl, domain) || !isAllowedByRobots(smUrl, disallows)) continue;
-    const smRes = await fetchSafe(smUrl, { timeout: 8000, maxBytes: MAX_SITEMAP_BYTES, accept: 'application/xml,text/xml,*/*;q=0.5' });
+    if (sameSite(smUrl, domain) && !isAllowedByRobots(smUrl, disallows)) continue;
+    const smRes = await fetchSafe(smUrl, { timeout: 8000, maxBytes: MAX_SITEMAP_BYTES, allowGzip: true, accept: 'application/xml,text/xml,application/gzip,*/*;q=0.5' });
     if (smRes.status !== 200 || !smRes.body.includes('<loc>')) continue;
-    const locs = extractUrlsFromSitemap(smRes.body, domain);
+    const locs = extractUrlsFromSitemap(smRes.body, domain, extraAllowedDomains);
     if (/<sitemapindex/i.test(smRes.body)) {
       const prioritized = locs.sort((a, b) => {
         const scoreSm = (u) => /(help|support|security|faq|personal|digital|page|post)/i.test(u) ? 1 : 0;
@@ -319,10 +333,10 @@ async function crawlDomain(domain, db, stmts, fetchedDate) {
     }
   }
   for (const csm of childSitemaps.slice(0, 4)) {
-    if (!isAllowedByRobots(csm, disallows)) continue;
-    const smRes = await fetchSafe(csm, { timeout: 8000, maxBytes: MAX_SITEMAP_BYTES, accept: 'application/xml,text/xml,*/*;q=0.5' });
+    if (sameSite(csm, domain) && !isAllowedByRobots(csm, disallows)) continue;
+    const smRes = await fetchSafe(csm, { timeout: 8000, maxBytes: MAX_SITEMAP_BYTES, allowGzip: true, accept: 'application/xml,text/xml,application/gzip,*/*;q=0.5' });
     if (smRes.status !== 200 || !smRes.body.includes('<loc>')) continue;
-    const locs = extractUrlsFromSitemap(smRes.body, domain);
+    const locs = extractUrlsFromSitemap(smRes.body, domain, extraAllowedDomains);
     sitemapUrlsFound += locs.length;
     for (const u of locs) addCandidate(u);
   }
@@ -335,9 +349,30 @@ async function crawlDomain(domain, db, stmts, fetchedDate) {
     if (home.status === 403 || home.status === 429) {
       wafBlocked = 1;
     } else if (home.status === 200 && home.body) {
-      const links = extractLinksFromHtml(home.body, home.finalUrl || `${baseOrigin}/`, domain);
+      const links = extractLinksFromHtml(home.body, home.finalUrl || `${baseOrigin}/`, domain, extraAllowedDomains);
       homepageLinksFound = links.length;
       for (const l of links) addCandidate(l.url, l.anchor);
+    }
+  }
+
+  // 3b. If main site yielded no candidates (e.g., WAF-blocked or JS-only), politely check standard Help Center subdomains
+  if (candidates.size === 0) {
+    for (const sub of ['support', 'help', 'security']) {
+      const subOrigin = `https://${sub}.${domain}`;
+      const subRob = await fetchSafe(`${subOrigin}/robots.txt`, { timeout: 4000, maxBytes: 100_000, accept: 'text/plain,*/*;q=0.5' });
+      const subDis = subRob.status === 200 ? parseRobots(subRob.body).disallows : [];
+      if (!isAllowedByRobots(`${subOrigin}/`, subDis)) continue;
+      const subHome = await fetchSafe(`${subOrigin}/`, { timeout: 5000, htmlOnly: true });
+      if (subHome.status === 200 && subHome.body) {
+        const subFinal = subHome.finalUrl || `${subOrigin}/`;
+        if (sameSite(subFinal, domain)) {
+          addCandidate(subFinal, `${sub} center`);
+          const subLinks = extractLinksFromHtml(subHome.body, subFinal, domain);
+          homepageLinksFound += subLinks.length;
+          for (const l of subLinks) addCandidate(l.url, l.anchor);
+          if (candidates.size > 0) break;
+        }
+      }
     }
   }
 
@@ -394,8 +429,8 @@ async function crawlDomain(domain, db, stmts, fetchedDate) {
         pagesSaved++;
 
         // If this looks like a Security Center hub page, discover high-signal child pages (passkeys/MFA/data-sharing)
-        if (pagesSaved < MAX_PAGES && /(?:security|privacy|fraud|help|digital)/i.test(url)) {
-          const childLinks = extractLinksFromHtml(res.body, res.finalUrl || url, domain);
+        if (pagesSaved < MAX_PAGES && /(?:security|privacy|fraud|help|digital|support|faq)/i.test(url)) {
+          const childLinks = extractLinksFromHtml(res.body, res.finalUrl || url, domain, extraAllowedDomains);
           const childHigh = childLinks
             .map((l) => ({ url: l.url, sc: scoreCandidateUrl(l.url, l.anchor) }))
             .filter((x) => x.sc >= 14 && !visited.has(x.url) && isAllowedByRobots(x.url, disallows))
@@ -499,8 +534,9 @@ async function main() {
   };
 
   const todo = targets.filter((d) => {
-    if (REFRESH) return true;
     const row = stmts.getDomain.get(d);
+    if (ONLY_MISSING) return !row || (row.pages_saved || 0) === 0;
+    if (REFRESH) return true;
     if (!row || !row.fetched_date) return true;
     const ageDays = (Date.now() - Date.parse(row.fetched_date + 'T00:00:00Z')) / (86400 * 1000);
     return ageDays >= 7;

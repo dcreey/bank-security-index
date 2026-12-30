@@ -1,6 +1,6 @@
 {
   "schemaVersion": "2.0.0",
-  "audited": "2026-12-29",
+  "audited": "2026-12-30",
   "policyNote": "Every non-null claim must carry an exact sourceUrl, a verbatim contiguous substring quote from that sourceUrl (capped at <= 300 chars for fair use), a tier ('tier2_policy' or 'tier3_customer'), and a verifiedDate (YYYY-MM-DD). Optional 'charters' restricts domain claims to specific retail consumer charters (preventing 1-office commercial/sweep sister charters from inheriting retail policies). Unknown behind-the-login controls stay null and are never guessed.",
   "byDomain": {
     "chase.com": {
@@ -2667,6 +2667,85 @@
           "quote": "Enter the Phone Number, email, or Google Authenticator information",
           "contentSha256": "6b1bf00345ec6a60aaa6193ec4b7ab4eb631b6d77f64f7c27fc3e77b1b7787ee",
           "verifiedDate": "2026-12-29"
+        }
+      }
+    },
+    "etrade.com": {
+      "brand": "E*TRADE / Morgan Stanley Private Bank",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Security Center: Protecting Your Online Security | E*TRADE (local LLM + verbatim verified)",
+          "sourceUrl": "https://us.etrade.com/security-center?icid=totalwealthview_faqs_securitycenter_totalwealthview",
+          "quote": "You can use your mobile device for an extra layer of security at E*TRADE by downloading the free VIP Access mobile app to your device. Learn more .",
+          "contentSha256": "320dd60fcb2cfc1b22e3f1059870521536e1e3da2d285a60c82a109877450242",
+          "verifiedDate": "2026-12-30"
+        }
+      }
+    },
+    "increasebank.com": {
+      "brand": "Increase Bank",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Two Factor Authentication — Increase (local LLM + verbatim verified)",
+          "sourceUrl": "https://increase.com/documentation/two-factor-authentication",
+          "quote": "TOTP (Time-based One-Time Password) 2FA for all accounts. TOTP is a form of 2FA that generates a temporary code using an authenticator app that is only valid for a short period of time.",
+          "contentSha256": "25efd4b59b573502e0b9eabfa9b3f47f15ef897a033ec3793b7c9935b3db25b8",
+          "verifiedDate": "2026-12-30"
+        }
+      }
+    },
+    "morganstanley.com": {
+      "brand": "Morgan Stanley Bank, N.A.",
+      "claims": {
+        "hardwareKeySupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Cybersecurity: Multi-Factor Authentication | Morgan Stanley (archive recovered + verbatim verified)",
+          "sourceUrl": "https://www.morganstanley.com/articles/evolution-of-authentication",
+          "quote": "For even stronger account protection, we offer two advanced forms of MFA: authenticator apps and security keys.",
+          "contentSha256": "a5d1fb412a13e5a94cea0e7d21735fe9157b8e96a1504253d6fcd09cb0c8368f",
+          "verifiedDate": "2026-12-30"
+        },
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Cybersecurity: Multi-Factor Authentication | Morgan Stanley (archive recovered + verbatim verified)",
+          "sourceUrl": "https://www.morganstanley.com/articles/evolution-of-authentication",
+          "quote": "An authenticator app is a third-party application that verifies your identity when you log in to access your accounts on Morgan Stanley Online or our Mobile App.",
+          "contentSha256": "a5d1fb412a13e5a94cea0e7d21735fe9157b8e96a1504253d6fcd09cb0c8368f",
+          "verifiedDate": "2026-12-30"
+        }
+      }
+    },
+    "bathsavings.bank": {
+      "brand": "Bath Savings Institution",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "A Better Online Banking Experience is Coming (archive recovered + verbatim verified)",
+          "sourceUrl": "https://www.bathsavings.bank/new-online-banking-personal-customers",
+          "quote": "Select which 2FA method you would like to use (email, phone/SMS, authenticator app), and then follow the prompts to setup and verify the method selected",
+          "contentSha256": "2ccef0d343b90726b0cfe375ed313f33221b06cb2b29881835cd69979357fdd1",
+          "verifiedDate": "2026-12-30"
+        }
+      }
+    },
+    "firsttechfed.com": {
+      "brand": "First Tech Federal Credit Union",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Preventing Security Issues | First Tech Credit Union (archive recovered + verbatim verified)",
+          "sourceUrl": "https://www.firsttechfed.com/help/security/prevent",
+          "quote": "We offer a Mobile or \"Soft Token\" for various devices. Just follow the steps below to set up your new security key:",
+          "contentSha256": "2b63744326fef676fc30fd156578bb69fe2c36853f44b9d06e7f7fbdac64e62b",
+          "verifiedDate": "2026-12-30"
         }
       }
     }
