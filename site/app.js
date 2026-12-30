@@ -473,7 +473,7 @@
       el('div', { className: 'detail-kpi' }, [
         el('div', { className: 'k', text: 'Strictest Enforceable Policy' }),
         el('div', { className: 'v' }, [el('span', { className: 'badge ' + enforceableBadgeClass(b.strictestEnforceableStatus), text: b.strictestEnforceablePolicy })]),
-        el('div', { className: 's', text: b.strictestEnforceableStatus === 'unknown' ? 'Not verified yet' : 'Weakest path an attacker can still target' })
+        el('div', { className: 's', text: b.strictestEnforceableStatus === 'unknown' ? 'Not verified yet' : b.strictestEnforceableStatus === 'strong' ? 'Only protects customers who switch it on' : 'Weakest path an attacker can still target' })
       ])
     ]);
     box.appendChild(kpis);
