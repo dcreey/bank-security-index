@@ -666,11 +666,11 @@
       var tr = el('tr', { className: isSel ? 'selected' : '' }, [
         el('td', null, [
           el('button', { type: 'button', className: 'bank-name-btn', text: b.brand, onClick: openBank }),
-          el('span', { className: 'subline', text: regShort(b) + (b.state ? ' · ' + b.state : '') + ' · ' + b.domain + ' · ' + formatAssets(b) })
+          el('span', { className: 'subline', text: regShort(b) + (b.state ? ' · ' + b.state : '') + ' · ' + b.domain + ' · ' + formatAssets(b) }),
+          b.notScanned ? el('span', { className: 'subline', text: b.notScanned }) : null
         ]),
         el('td', { className: 'n' }, [
           el('span', { className: 'score-pill ' + (b.notScanned ? 'neutral' : scoreClass(b.score, b.coveragePct)), text: b.notScanned ? 'Not scanned' : String(b.score) }),
-          b.notScanned ? el('span', { className: 'subline', text: "couldn't reach the address on record" }) : null,
           actuallyCapped ? el('span', { className: 'subline', text: 'capped from ' + b.uncappedScore }) : null
         ]),
         el('td', { className: 'n', text: pctText(b.publicHygieneScore) }),
