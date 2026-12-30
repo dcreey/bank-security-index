@@ -65,14 +65,6 @@
           "quote": "Once your USB security key is set up, it serves as extra security at login and for adding transfer recipients to your account.",
           "verifiedDate": "2026-12-29"
         },
-        "canDisableSmsFallback": {
-          "value": false,
-          "tier": "tier2_policy",
-          "source": "2FA Directory (CC-BY-4.0)",
-          "sourceUrl": "https://2fa.directory/us/#bankofamerica.com",
-          "quote": "Mobile apps only use SMS 2FA",
-          "verifiedDate": "2026-12-29"
-        },
         "supportsMultipleStrongKeys": {
           "value": true,
           "tier": "tier2_policy",
