@@ -605,3 +605,18 @@ test('every entry shows its date', () => {
   assert.ok((app.match(/Dates\.entry\(b\)\.(login|scan)/g) || []).length >= 5);
   assert.ok((app.match(/Dates\.check\(c\)/g) || []).length >= 2);
 });
+
+// --- 6. Addresses and shared websites ---
+test('Wings and Comenity use their current addresses', () => {
+  const roster = new Map(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/roster.json'), 'utf8')).banks.map((b) => [b.id, b]));
+  assert.equal(roster.get('ncua-68671').domain, 'wingscu.com');
+  assert.equal(roster.get('fdic-57570').domain, 'breadfinancial.com');
+});
+
+test('Banks sharing a website but not its help pages say why their answers differ', () => {
+  const { shards } = buildAll();
+  const full = (id) => shards[shardId(id)][id];
+  assert.match(full('fdic-25178').sharedSiteNote, /^Shares the website bankofamerica\.com with Bank of America\./);
+  for (const id of ['fdic-27389', 'fdic-5146']) assert.match(full(id).sharedSiteNote, /with Wells Fargo\./);
+  for (const id of ['fdic-3510', 'fdic-3511', 'fdic-57993']) assert.equal(full(id).sharedSiteNote, null);
+});

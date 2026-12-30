@@ -387,7 +387,7 @@
           'Strictest Enforceable Policy: ' + b.strictestEnforceablePolicy,
           b.capsApplied.length ? ('Caps Applied: ' + b.capsApplied.map(function (c) { return c.label + ' — ' + c.reason; }).join(' ')) : 'Caps Applied: None',
           'Plain-English Gap Summary: ' + b.gapSummary
-        ].concat(b.readNote ? ['Read but not counted: ' + b.readNote.text + ' Quote: "' + b.readNote.quote + '" (' + b.readNote.sourceUrl + ', checked ' + b.readNote.verifiedDate + ')'] : [])
+        ].concat(b.sharedSiteNote || []).concat(b.readNote ? ['Read but not counted: ' + b.readNote.text + ' Quote: "' + b.readNote.quote + '" (' + b.readNote.sourceUrl + ', checked ' + b.readNote.verifiedDate + ')'] : [])
       }
     ];
     DATA.areas.forEach(function (areaMeta) {
@@ -494,6 +494,7 @@
       b.gapSummary
     ]));
 
+    if (b.sharedSiteNote) box.appendChild(el('div', { className: 'gap-box' }, b.sharedSiteNote));
     if (b.readNote) {
       box.appendChild(el('div', { className: 'gap-box' }, [
         el('strong', { text: 'What we read, but don\u2019t count: ' }),
