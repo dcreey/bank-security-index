@@ -158,6 +158,7 @@ try {
         meta: document.getElementById('resultMeta').textContent,
         hasAiBtn: Boolean(document.querySelector('#indexAiCopy .ai-btn')),
         askLinks: document.querySelectorAll('#indexAiCopy .ai-ask').length,
+        findings: document.getElementById('keyFindings').textContent,
         undated: [...document.querySelectorAll('#banksBody tr:not(.group-row)')].filter((r) => {
           const d = r.querySelector('.entry-dates');
           return !d || !d.getClientRects().length || !/Website and email: (Checked|Last tried) \\w{3} \\d+, \\d{4}/.test(d.textContent);
@@ -165,6 +166,7 @@ try {
       })`);
       assert.equal(res.undated, 0, 'every row shows its own date without opening it');
       assert.equal(res.rows, 50);
+      assert.match(res.findings, /2 let you turn off text codes.*Consumers Credit Union.*Citadel Credit Union/);
       assert.match(res.firstGroup, /^Passkey or security key/);
       assert.equal(res.unknownOnFirstPage, false, 'a bank with an unknown login is never listed first');
       assert.equal(res.stats, 6);

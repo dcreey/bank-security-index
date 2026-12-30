@@ -209,7 +209,7 @@
     var box = document.getElementById('keyFindings');
     if (!box || !DATA) return;
     var s = DATA.stats;
-    var strongList = DATA.banks.filter(function (b) { return Login.group(b) === 0; });
+    var strongList = DATA.banks.filter(function (b) { return Login.textCodes(b) === 'Yes, if you choose to'; });
     var megaAll = DATA.banks.filter(function (b) { return b.sizeTier === 'mega'; });
     var megaKeys = megaAll.filter(function (b) { return Login.group(b) <= 1; });
     var megaUnknown = megaAll.filter(function (b) { return Login.group(b) === Login.UNKNOWN; });
