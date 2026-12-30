@@ -374,6 +374,11 @@
         ].concat(b.sharedSiteNote || []).concat(b.readNote ? ['Read but not counted: ' + b.readNote.text + ' Quote: "' + b.readNote.quote + '" (' + b.readNote.sourceUrl + ', checked ' + b.readNote.verifiedDate + ')'] : [])
       }
     ];
+    var advice = Login.advice(b);
+    blocks.push({
+      heading: 'What to do',
+      lines: advice.steps.concat(advice.fake, advice.sources.map(function (s) { return 'Source: ' + s.name + ', ' + s.url + ' (' + Dates.label('Checked', s.verifiedDate) + ')'; }))
+    });
     sectionsOf(b).forEach(function (sec) {
       blocks.push({
         heading: sec.title,
@@ -462,6 +467,26 @@
       ])
     ]);
     box.appendChild(kpis);
+
+    var advice = Login.advice(b);
+    var howTo = b.areas.login.checks[0];
+    var bullets = function (items) { return el('ul', { className: 'plain' }, items.map(function (t) { return el('li', { text: t }); })); };
+    box.appendChild(el('section', { className: 'what-to-do', 'aria-label': 'What to do' }, [
+      el('h3', { text: 'What to do' }),
+      bullets(advice.steps),
+      Login.group(b) !== Login.UNKNOWN && howTo.sourceUrl ? el('p', null, [
+        el('a', { href: howTo.sourceUrl, target: '_blank', rel: 'noopener noreferrer', text: 'The page about signing in at ' + b.brand + ' ↗' }),
+        ' · ' + Dates.check(howTo)
+      ]) : null,
+      el('h4', { text: 'Is that message really from ' + b.brand + '?' }),
+      bullets(advice.fake),
+      el('details', { className: 'note' }, [
+        el('summary', { text: 'Where this advice comes from' }),
+        el('ul', { className: 'plain' }, advice.sources.map(function (s) {
+          return el('li', null, [el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.name + ' ↗' }), ' “' + s.quote + '” ' + Dates.label('Checked', s.verifiedDate)]);
+        }))
+      ])
+    ]));
 
     if (b.sharedSiteNote) box.appendChild(el('div', { className: 'gap-box' }, b.sharedSiteNote));
     if (b.readNote) {

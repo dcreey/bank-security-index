@@ -708,3 +708,5 @@ footer {
   text-align: left;
   white-space: normal;
 }
+.what-to-do { margin: 1rem 0; }
+.what-to-do h3, .what-to-do h4 { margin: 0.75rem 0 0.35rem; }

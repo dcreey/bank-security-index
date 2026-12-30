@@ -271,6 +271,7 @@ try {
           return {
             title: detail.querySelector('h2').textContent,
             leads: detail.querySelector('.login-answer').textContent,
+            advice: detail.querySelector('.what-to-do').textContent,
             red: detail.querySelectorAll('.login-answer .bad, .detail-kpis .bad').length,
             sort: document.getElementById('sortSelect').value,
             row: document.querySelector('#banksBody tr').textContent
@@ -279,6 +280,7 @@ try {
         assert.equal(out.title, 'Vantage Bank Texas');
         assert.match(out.leads, /We don’t know yet how this bank protects sign-ins/);
         assert.equal(out.red, 0);
+        assert.match(out.advice, /security settings.*still better than only a password.*vantage\.bank.*cybersecurity agency.*Checked Dec/s);
         assert.equal(out.sort, 'setup');
         assert.doesNotMatch(out.row, /text codes/i);
       });

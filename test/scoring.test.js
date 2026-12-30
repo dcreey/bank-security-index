@@ -684,3 +684,16 @@ test('The page shows no combined score', () => {
   assert.doesNotMatch(app, /\b(b|full|summary)\.(score|uncappedScore|coveragePct|capsApplied|gapSummary)\b/);
   assert.doesNotMatch(app + fs.readFileSync(path.join(ROOT, 'site/index.html'), 'utf8'), /\/100|0–100|Verified Score/);
 });
+
+test('What to do follows what is known, and never claims an unknown bank offers something', () => {
+  const steps = (bestFactor, strictestEnforceableStatus = 'unknown') => Login.advice({ bestFactor, strictestEnforceableStatus, domain: 'b.example' }).steps.join(' ');
+  assert.match(steps('phishing-resistant', 'strong'), /^Turn on the passkey or security key.*turn off text codes.*lock yourself out/);
+  assert.match(steps('phishing-resistant'), /look in your security settings/);
+  assert.match(steps('app-or-token'), /^Turn on codes from an app or device/);
+  assert.match(steps('sms-voice-email'), /^Keep text codes on.*still better/);
+  assert.match(steps(undefined), /^Look in your account’s security settings\. If you see/);
+  assert.doesNotMatch(steps('none-documented'), /Turn on the|the passkey/);
+  const a = Login.advice({ bestFactor: 'none-documented', notScanned: 'x', domain: 'dead.example' });
+  assert.doesNotMatch(a.fake.join(' '), /dead\.example/, 'never sends people to an address that did not answer');
+  for (const s of a.sources) assert.ok(/^https:\/\/www\.(cisa|consumerfinance)\.gov\//.test(s.url) && s.quote && Dates.format(s.verifiedDate));
+});
