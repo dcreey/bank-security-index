@@ -20,7 +20,7 @@ Every view (the full leaderboard and each individual bank report) has a "Copy fo
 ## Keep in mind
 
 - This index measures observable customer-facing account-takeover protections and public technical hygiene—not a bank's internal security operations, fraud reimbursement outcomes, or financial safety and soundness.
-- Unknown behind-the-login policies (such as whether SMS fallback can be disabled or transfer lockdowns configured) are left blank (`null`) rather than guessed. `bestFactor: "none-documented"` means we don't know, not that a bank has nothing. Don't rank banks by `score`: unknowns count as zero in it, so it can't compare them. `publicHygieneScore` is website and email setup, not login safety. Each entry has its own `scannedDate`, and a `loginDate` when there is a login answer.
+- Unknown behind-the-login policies (such as whether SMS fallback can be disabled or transfer lockdowns configured) are left blank (`null`) rather than guessed. `bestFactor: "none-documented"` means we don't know, not that a bank has nothing. Don't rank banks by `score`: unknowns count as zero in it, so it can't compare them. `publicHygieneScore` is website and email setup, not login safety. Each entry has its own `scannedDate`, and a `loginDate` (`null`: not checked yet).
 - An institution with `notScanned` set (and `score: null`) is one whose web address on record couldn't be reached. That isn't a low score.
 - Not financial, legal, or security consulting advice. Banks and account holders can submit documented corrections or verified reports via GitHub issues.
 

@@ -591,7 +591,7 @@ test('every entry shows its date', () => {
     if (b.bestFactor !== 'none-documented') assert.match(d.login, dated, b.id);
     if (b.notScanned) assert.match(d.scan, /^(Last tried|Not checked yet)/);
   }
-  assert.ok(new Set(index.banks.map((b) => b.scannedDate)).size > 1, 'rows keep their own dates');
+  assert.notEqual(Dates.entry({ scannedDate: '2026-12-29' }).scan, Dates.entry({ scannedDate: '2026-12-30' }).scan);
   // Every check on every bank's page: a fact always has its date, and a copied dataset is "Updated", not "Checked".
   for (const shard of Object.values(shards)) for (const full of Object.values(shard)) for (const area of Object.values(full.areas)) for (const c of area.checks) {
     if (c.status !== 'unverified') assert.match(Dates.check(c), dated, `${full.id} ${c.id}`);
@@ -616,11 +616,12 @@ test('Wings and Comenity use their current addresses', () => {
   assert.equal(roster.get('fdic-57570').domain, 'breadfinancial.com');
 });
 
-test('Banks sharing a website but not its help pages say why their answers differ', () => {
+test('Banks sharing a website but not its help pages say why their answers differ, and take no login answer from it', () => {
   const { shards } = buildAll();
   const full = (id) => shards[shardId(id)][id];
   assert.match(full('fdic-25178').sharedSiteNote, /^Shares the website bankofamerica\.com with Bank of America\./);
   for (const id of ['fdic-27389', 'fdic-5146']) assert.match(full(id).sharedSiteNote, /with Wells Fargo\./);
+  for (const id of ['fdic-25178', 'fdic-27389', 'fdic-5146']) assert.equal(full(id).bestFactor, 'none-documented', id);
   for (const id of ['fdic-3510', 'fdic-3511', 'fdic-57993']) assert.equal(full(id).sharedSiteNote, null);
 });
 
@@ -695,7 +696,7 @@ test('What to do follows what is known, and never claims an unknown bank offers 
   assert.match(steps(undefined), /^Look in your account’s security settings\. If you see/);
   assert.doesNotMatch(steps('none-documented'), /Turn on the|the passkey/);
   const a = Login.advice({ bestFactor: 'none-documented', notScanned: 'x', domain: 'dead.example' });
-  assert.doesNotMatch(a.fake.join(' '), /dead\.example/, 'never sends people to an address that did not answer');
+  assert.doesNotMatch(a.fake.join(' '), /dead\.example/, 'never sends people to an address from the registry, which can have typos');
   for (const s of a.sources) assert.ok(/^https:\/\/www\.(cisa|consumerfinance)\.gov\//.test(s.url) && s.quote && Dates.format(s.verifiedDate));
 });
 

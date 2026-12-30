@@ -110,17 +110,17 @@ function mergePolicy(policies, inst) {
   };
 }
 
-/** Why banks that share a website can show different answers: its help pages are counted only for the charters they were
- *  read for (policies.json 'charters'). Null for every other bank. */
+/** Why banks that share a website can show different answers: what we found about signing in is counted only for the
+ *  charters it was found for (policies.json 'charters'). Null for every other bank. */
 function sharedSiteNote(policies, inst, nameOf) {
   const entry = policies.byDomain && policies.byDomain[inst.domain];
   if (!entry || !Array.isArray(entry.charters) || entry.charters.includes(inst.id)) return null;
   const main = entry.charters.map((id) => nameOf.get(id) || id).join(' and ');
-  return `Shares the website ${inst.domain} with ${main}. The help pages we read there are counted only for ${main}, because they don't say whether they cover this bank too. So the two can show different answers.`;
+  return `Shares the website ${inst.domain} with ${main}. What we found about signing in there is counted only for ${main}, because nothing says it covers this bank too. So the two can show different answers.`;
 }
 
 function toSummary(full) {
-  // When the login answer was found, or when a page that didn't settle it was read. Absent: not checked yet.
+  // When the login answer was found, or when a page that didn't settle it was read. Null: not checked yet.
   const login = full.areas.login.checks[0].verifiedDate ? full.areas.login.checks[0] : full.readNote ? { verifiedDate: full.readNote.verifiedDate, dateKind: 'Checked' } : null;
   return {
     id: full.id,
@@ -138,8 +138,9 @@ function toSummary(full) {
     state: full.state,
     regulator: full.regulator,
     assetsBillions: full.assetsBillions,
-    ...(full.scannedDate ? { scannedDate: full.scannedDate } : {}),
-    ...(login ? { loginDate: login.verifiedDate, loginDateKind: login.dateKind } : {}),
+    scannedDate: full.scannedDate || null,
+    loginDate: login ? login.verifiedDate : null,
+    ...(login ? { loginDateKind: login.dateKind } : {}),
     ...(full.notScanned ? { notScanned: full.notScanned } : {}),
     score: full.score,
     uncappedScore: full.uncappedScore,
@@ -194,15 +195,17 @@ function buildAll() {
     const scan = scanByDomain[inst.domain] || scanByCert[key] || {};
     const feedEntry = (feeds.banks && (feeds.banks[key] || (inst.cert != null && feeds.banks[String(inst.cert)]))) || {};
     const mergedPolicy = mergePolicy(policies, inst);
+    const siteNote = sharedSiteNote(policies, inst, nameOf);
     const full = scoreBank({
       bank: inst,
-      feeds: feedEntry,
+      // The login directories list a website, so they get the same limit as its help pages.
+      feeds: siteNote ? { ...feedEntry, twofaDirectory: undefined, passkeysDirectory: undefined } : feedEntry,
       scan,
       policy: mergedPolicy
     });
     full.sizeTier = sizeTierOf(full.assetsBillions);
     full.readNote = mergedPolicy.readNote || null;
-    full.sharedSiteNote = sharedSiteNote(policies, inst, nameOf);
+    full.sharedSiteNote = siteNote;
     full.hasCitedPolicy = Boolean(mergedPolicy.claims && Object.keys(mergedPolicy.claims).length > 0);
     return full;
   });

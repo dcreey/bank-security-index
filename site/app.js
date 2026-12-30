@@ -244,7 +244,7 @@
     actions.appendChild(el('button', {
       type: 'button',
       className: 'ghost small',
-      text: 'Banks whose pages we read (' + (s.citedPolicyInstitutionsCount || 0) + ')',
+      text: 'Banks with a fact quoted from their own page (' + (s.citedPolicyInstitutionsCount || 0) + ')',
       onClick: function () {
         view.tab = 'index';
         view.cited = 'yes';

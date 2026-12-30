@@ -283,7 +283,7 @@ try {
         assert.equal(out.title, 'Vantage Bank Texas');
         assert.match(out.leads, /We don’t know yet how this bank protects sign-ins/);
         assert.equal(out.red, 0);
-        assert.match(out.advice, /security settings.*still better than only a password.*vantage\.bank.*cybersecurity agency.*Checked Dec/s);
+        assert.match(out.advice, /security settings.*still better than only a password.*number on your card.*cybersecurity agency.*Checked Dec/s);
         assert.equal(out.sort, 'setup');
         assert.doesNotMatch(out.row, /text codes/i);
       });
@@ -303,6 +303,16 @@ try {
         assert.match(out.label, /How you can sign in/);
         assert.equal(out.answer, 1);
       }, { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
+    });
+
+    await workflow('Reset clears the filters, the order and the link', async () => {
+      await runPage('/?state=TX&sort=name&q=first', async (evalJs) => {
+        const out = await evalJs(`(() => {
+          document.getElementById('resetBtn').click();
+          return { url: location.search, state: document.getElementById('stateSelect').value, sort: document.getElementById('sortSelect').value, q: document.getElementById('qInput').value };
+        })()`);
+        assert.deepEqual(out, { url: '', state: 'all', sort: 'login', q: '' });
+      });
     });
 
     await workflow('Search by short name: BofA and Citi come first, and Chime is explained as an app', async () => {
