@@ -9,6 +9,7 @@ cp site/index.html site/app.js site/style.css llms.txt robots.txt _headers dist/
 cp lib/scoring.js dist/scoring.js
 cp lib/ai-copy.js dist/ai-copy.js
 cp lib/url-state.js dist/url-state.js
+cp lib/dates.js dist/dates.js
 cp data/index.json data/passive-scans.json dist/data/
 node tools/build-data.js --shards-only --shards-out dist/data/shards
 node tools/build-sitemap.js dist/sitemap.xml

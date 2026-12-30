@@ -9,6 +9,7 @@ const parsers = require('../lib/parsers');
 const scoring = require('../lib/scoring');
 const AiCopy = require('../lib/ai-copy');
 const UrlState = require('../lib/url-state');
+const Dates = require('../lib/dates');
 const { buildAll, validatePolicies, validateOverrideNames, shardId, SHARD_COUNT } = require('../tools/build-data');
 
 const ROOT = path.join(__dirname, '..');
@@ -570,4 +571,37 @@ test('BIMI needs pct=100 only under p=quarantine, as its draft says', () => {
   assert.equal(pts('reject', 10), 3);
   assert.equal(pts('quarantine', 10), 0);
   assert.equal(pts('quarantine', 100), 3);
+});
+
+// --- 5. Dates (lab rule 38) ---
+test('every entry shows its date', () => {
+  const { index, shards } = buildAll();
+  const scans = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/passive-scans.json'), 'utf8')).domains;
+  const dated = /^(Checked|Updated|Last tried) [A-Z][a-z]{2} \d{1,2}, \d{4}$/;
+  const datedOrNot = (s) => dated.test(s) || s === 'Not checked yet';
+  // Every row in the list and in index.json: its own scan date, and a login date only where something was read.
+  for (const b of index.banks) {
+    assert.equal(b.scannedDate, scans[b.domain] && scans[b.domain].scannedDate, b.id);
+    const d = Dates.entry(b);
+    assert.ok(datedOrNot(d.scan) && datedOrNot(d.login), `${b.id}: ${d.scan} / ${d.login}`);
+    assert.equal(d.scan === 'Not checked yet', !b.scannedDate, b.id);
+    if (b.bestFactor !== 'none-documented') assert.match(d.login, dated, b.id);
+    if (b.notScanned) assert.match(d.scan, /^(Last tried|Not checked yet)/);
+  }
+  assert.ok(new Set(index.banks.map((b) => b.scannedDate)).size > 1, 'rows keep their own dates');
+  // Every check on every bank's page: a fact always has its date, and a copied dataset is "Updated", not "Checked".
+  for (const shard of Object.values(shards)) for (const full of Object.values(shard)) for (const area of Object.values(full.areas)) for (const c of area.checks) {
+    if (c.status !== 'unverified') assert.match(Dates.check(c), dated, `${full.id} ${c.id}`);
+    else assert.ok(datedOrNot(Dates.check(c)) && !/^(Checked|Updated)/.test(Dates.check(c)), `${full.id} ${c.id}`);
+    if (/Directory|^disclose\.io|^bounty-targets|^Chromium HSTS/.test(c.source || '')) assert.match(Dates.check(c), /^Updated /, `${full.id} ${c.id}`);
+  }
+  // No date, or an unreadable one, never becomes today's.
+  for (const bad of [undefined, null, '', '2026-13-40', 'soon']) {
+    assert.deepEqual(Dates.entry({ scannedDate: bad, loginDate: bad }), { login: 'Not checked yet', scan: 'Not checked yet' });
+    assert.equal(Dates.check({ verifiedDate: bad, dateKind: 'Checked' }), 'Not checked yet');
+  }
+  // The page, Copy for AI and the downloads use them.
+  const app = fs.readFileSync(path.join(ROOT, 'site/app.js'), 'utf8');
+  assert.ok((app.match(/Dates\.entry\(b\)\.(login|scan)/g) || []).length >= 5);
+  assert.ok((app.match(/Dates\.check\(c\)/g) || []).length >= 2);
 });

@@ -6,6 +6,7 @@
 
   var UrlState = window.LabUrlState;
   var AiCopy = window.LabAiCopy;
+  var Dates = window.BankDates;
 
   var PAGE_SIZE = 50;
 
@@ -332,14 +333,14 @@
         {
           heading: 'Current filtered view (' + list.length.toLocaleString('en-US') + ' matching institutions, sorted by ' + view.sort + ')',
           lines: [
-            'Passive scan: ' + DATA.scannedDate + ' | Open feeds: ' + DATA.feedsFetchedDate + ' | Rubric v' + DATA.rubricVersion,
+            'Website and email checks: ' + Dates.scanRange(sample) + ' (each row has its own date) | Open feeds updated: ' + Dates.format(DATA.feedsFetchedDate) + ' | Rubric v' + DATA.rubricVersion,
             'National stats (' + DATA.stats.fdicBankCount.toLocaleString('en-US') + ' FDIC banks + ' + DATA.stats.ncuaCreditUnionCount.toLocaleString('en-US') + ' NCUA credit unions): ' +
             DATA.stats.dmarcRejectCount.toLocaleString('en-US') + ' DMARC p=reject; ' +
             DATA.stats.postQuantumTlsCount.toLocaleString('en-US') + ' TLS 1.3 Post-Quantum ML-KEM; ' +
             DATA.stats.validSecurityTxtCount.toLocaleString('en-US') + ' valid security.txt.'
           ],
           table: {
-            head: ['Institution', 'Registry ID', 'State', 'Assets', 'Score /100', 'Public Hygiene', 'Best Login Factor', 'Strictest Enforceable Policy', 'Coverage'],
+            head: ['Institution', 'Registry ID', 'State', 'Assets', 'Score /100', 'Public Hygiene', 'Best Login Factor', 'Strictest Enforceable Policy', 'Coverage', 'Login info', 'Website and email'],
             rows: sample.map(function (b) {
               return [
                 b.brand,
@@ -350,7 +351,9 @@
                 pctText(b.publicHygieneScore),
                 b.bestFactorShort,
                 b.strictestEnforceablePolicy,
-                pctText(b.coveragePct)
+                pctText(b.coveragePct),
+                Dates.entry(b).login,
+                Dates.entry(b).scan
               ];
             }),
             total: list.length,
@@ -362,7 +365,7 @@
         'FDIC BankFind Suite & NCUA Call Report Data (Public Domain), ' + DATA.feedsFetchedDate,
         '2FA Directory & Passkeys Directory (CC-BY-4.0), ' + DATA.feedsFetchedDate,
         'disclose.io (CC0-1.0), bounty-targets-data (MIT), & Chromium HSTS Preload List (BSD-3-Clause), ' + DATA.feedsFetchedDate,
-        'Strictly passive public DNS/TLS/HTTPS/.well-known scans, ' + DATA.scannedDate
+        'Strictly passive public DNS/TLS/HTTPS/.well-known scans, ' + Dates.scanRange(sample)
       ],
       caveats: [
         'Measures observable customer-facing protections and public web/email technical hygiene, not internal security operations or financial safety.',
@@ -392,13 +395,14 @@
       blocks.push({
         heading: areaMeta.name + ' (' + (a.score == null ? '—' : a.score) + '/' + a.maxPoints + ')',
         table: {
-          head: ['Check', 'Pts', 'Tier', 'Observation / Citation'],
+          head: ['Check', 'Pts', 'Tier', 'Observation / Citation', 'Date'],
           rows: a.checks.map(function (c) {
             return [
               c.label,
               (b.notScanned ? '—' : c.points) + '/' + c.maxPoints,
               (TIER_LABELS[c.tier] || TIER_LABELS.unverified).text,
-              c.summary + (c.quote ? ' | Quote: "' + c.quote + '"' : '') + (c.sourceUrl ? ' (' + c.sourceUrl + ')' : '')
+              c.summary + (c.quote ? ' | Quote: "' + c.quote + '"' : '') + (c.sourceUrl ? ' (' + c.sourceUrl + ')' : ''),
+              Dates.check(c)
             ];
           })
         }
@@ -410,7 +414,7 @@
       blocks: blocks,
       sources: [
         (b.registry === 'NCUA' ? 'NCUA Call Report Data' : 'FDIC BankFind Suite') + ' (' + DATA.feedsFetchedDate + ')',
-        'Strictly passive DNS/TLS/HTTPS/.well-known scan (' + b.scannedDate + ')',
+        'Strictly passive DNS/TLS/HTTPS/.well-known scan (' + Dates.entry(b).scan + ')',
         '2FA Directory / Passkeys Directory / disclose.io / Chromium HSTS Preload / cited public policies'
       ],
       caveats: [
@@ -438,7 +442,7 @@
         el('div', { className: 'note' }, [
           'Consumer domain: ',
           el('code', { text: b.domain }),
-          (b.notScanned ? ' · Last tried: ' : ' · Passive scan: ') + (b.scannedDate || '—')
+          ' · Website and email: ' + Dates.entry(b).scan
         ])
       ]),
       el('button', {
@@ -495,7 +499,7 @@
         el('strong', { text: 'What we read, but don\u2019t count: ' }),
         b.readNote.text + ' ',
         el('a', { href: b.readNote.sourceUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Source ↗' }),
-        ' (checked ' + b.readNote.verifiedDate + ')',
+        ' (' + Dates.label('Checked', b.readNote.verifiedDate) + ')',
         el('blockquote', { className: 'quote', text: '“' + b.readNote.quote + '”' })
       ]));
     }
@@ -552,7 +556,7 @@
         if (c.sourceUrl) {
           meta.appendChild(el('a', { href: c.sourceUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Source ↗' }));
         }
-        if (c.verifiedDate) meta.appendChild(el('span', { text: 'Checked ' + c.verifiedDate }));
+        meta.appendChild(el('span', { text: Dates.check(c) }));
         row.appendChild(meta);
         if (c.quote) row.appendChild(el('blockquote', { className: 'quote', text: '“' + c.quote + '”' }));
         if (c.raw) row.appendChild(el('pre', { className: 'raw-rec', text: c.raw }));
@@ -677,7 +681,8 @@
         el('td', null, [
           el('button', { type: 'button', className: 'bank-name-btn', text: b.brand, onClick: openBank }),
           el('span', { className: 'subline', text: regShort(b) + (b.state ? ' · ' + b.state : '') + ' · ' + b.domain + ' · ' + formatAssets(b) }),
-          b.notScanned ? el('span', { className: 'subline', text: b.notScanned }) : null
+          b.notScanned ? el('span', { className: 'subline', text: b.notScanned }) : null,
+          el('span', { className: 'subline entry-dates', text: 'Login info: ' + Dates.entry(b).login + ' · Website and email: ' + Dates.entry(b).scan })
         ]),
         el('td', { className: 'n' }, [
           el('span', { className: 'score-pill ' + (b.notScanned ? 'neutral' : scoreClass(b.score, b.coveragePct)), text: b.notScanned ? 'Not scanned' : String(b.score) }),
@@ -828,8 +833,8 @@
         refreshIndexAiBox();
         document.getElementById('footerDates').textContent =
           'Rubric v' + DATA.rubricVersion + ' · ' + DATA.stats.fdicBankCount.toLocaleString('en-US') + ' FDIC banks + ' +
-          DATA.stats.ncuaCreditUnionCount.toLocaleString('en-US') + ' NCUA credit unions · Passive scans: ' + DATA.scannedDate +
-          ' · Open feeds: ' + DATA.feedsFetchedDate + ' · Policies audited: ' + DATA.policiesAuditedDate;
+          DATA.stats.ncuaCreditUnionCount.toLocaleString('en-US') + ' NCUA credit unions · Website and email checks: ' + Dates.scanRange(DATA.banks) +
+          ' · Open feeds updated ' + Dates.format(DATA.feedsFetchedDate) + ' · Bank pages last read ' + Dates.format(DATA.policiesAuditedDate);
         renderAll();
       })
       .catch(function (err) {

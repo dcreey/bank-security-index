@@ -154,8 +154,13 @@ try {
         stats: document.querySelectorAll('#statsBar .stat').length,
         meta: document.getElementById('resultMeta').textContent,
         hasAiBtn: Boolean(document.querySelector('#indexAiCopy .ai-btn')),
-        askLinks: document.querySelectorAll('#indexAiCopy .ai-ask').length
+        askLinks: document.querySelectorAll('#indexAiCopy .ai-ask').length,
+        undated: [...document.querySelectorAll('#banksBody tr')].filter((r) => {
+          const d = r.querySelector('.entry-dates');
+          return !d || !d.getClientRects().length || !/Website and email: (Checked|Last tried) \\w{3} \\d+, \\d{4}/.test(d.textContent);
+        }).length
       })`);
+      assert.equal(res.undated, 0, 'every row shows its own date without opening it');
       assert.equal(res.rows, 50);
       assert.equal(res.stats, 6);
       assert.ok(/[78],\d{3} total/.test(res.meta), `expected >7,000 FDIC+NCUA institutions in meta: ${res.meta}`);

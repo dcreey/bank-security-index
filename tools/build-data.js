@@ -110,6 +110,8 @@ function mergePolicy(policies, inst) {
 }
 
 function toSummary(full) {
+  // When the login answer was found, or when a page that didn't settle it was read. Absent: not checked yet.
+  const login = full.areas.login.checks[0].verifiedDate ? full.areas.login.checks[0] : full.readNote ? { verifiedDate: full.readNote.verifiedDate, dateKind: 'Checked' } : null;
   return {
     id: full.id,
     institutionType: full.institutionType,
@@ -126,6 +128,8 @@ function toSummary(full) {
     state: full.state,
     regulator: full.regulator,
     assetsBillions: full.assetsBillions,
+    ...(full.scannedDate ? { scannedDate: full.scannedDate } : {}),
+    ...(login ? { loginDate: login.verifiedDate, loginDateKind: login.dateKind } : {}),
     ...(full.notScanned ? { notScanned: full.notScanned } : {}),
     score: full.score,
     uncappedScore: full.uncappedScore,
