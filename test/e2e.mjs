@@ -150,18 +150,22 @@ try {
   await workflow('Load main index, verify nationwide FDIC+NCUA dataset paginates to 50 rows with stats and Copy for AI', async () => {
     await runPage('/', async (evalJs) => {
       const res = await evalJs(`({
-        rows: document.querySelectorAll('#banksBody tr').length,
+        rows: document.querySelectorAll('#banksBody tr:not(.group-row)').length,
+        firstGroup: document.querySelector('#banksBody tr').textContent,
+        unknownOnFirstPage: document.querySelector('#banksBody').textContent.includes("We don't know yet"),
         stats: document.querySelectorAll('#statsBar .stat').length,
         meta: document.getElementById('resultMeta').textContent,
         hasAiBtn: Boolean(document.querySelector('#indexAiCopy .ai-btn')),
         askLinks: document.querySelectorAll('#indexAiCopy .ai-ask').length,
-        undated: [...document.querySelectorAll('#banksBody tr')].filter((r) => {
+        undated: [...document.querySelectorAll('#banksBody tr:not(.group-row)')].filter((r) => {
           const d = r.querySelector('.entry-dates');
           return !d || !d.getClientRects().length || !/Website and email: (Checked|Last tried) \\w{3} \\d+, \\d{4}/.test(d.textContent);
         }).length
       })`);
       assert.equal(res.undated, 0, 'every row shows its own date without opening it');
       assert.equal(res.rows, 50);
+      assert.match(res.firstGroup, /^Passkey or security key/);
+      assert.equal(res.unknownOnFirstPage, false, 'a bank with an unknown login is never listed first');
       assert.equal(res.stats, 6);
       assert.ok(/[78],\d{3} total/.test(res.meta), `expected >7,000 FDIC+NCUA institutions in meta: ${res.meta}`);
       assert.equal(res.hasAiBtn, true);
@@ -216,9 +220,9 @@ try {
       assert.ok(out.row.includes('Not scanned'), out.row);
       for (const text of [out.detail, out.copy]) {
         assert.ok(text.includes("couldn't reach the address on record"));
-        assert.ok(text.includes("We don't know how this bank protects logins"));
+        assert.match(text, /We don’t know yet how this bank protects sign-ins/);
       }
-      for (const text of [out.row, out.detail, out.copy]) assert.doesNotMatch(text, /null|undefined|NaN|\b0 ?\/ ?\d|No strong MFA cap/);
+      for (const text of [out.row, out.detail, out.copy]) assert.doesNotMatch(text, /null|undefined|NaN|\b0 ?\/ ?\d|No strong MFA cap|\/100/);
     });
   });
 
@@ -242,14 +246,41 @@ try {
           return {
             title: detail.querySelector('h2').textContent,
             hasCap: detail.textContent.includes('Weakest-link cap'),
-            fallbackUnknown: detail.textContent.includes('Unknown (fallback lock unverified)') && pre.includes('Unknown (fallback lock unverified)'),
+            leads: detail.querySelector('.login-answer').textContent,
+            fallbackUnknown: detail.textContent.includes('We don’t know yet whether you can turn off weaker ways in') && pre.includes('Can text codes be turned off? We don’t know yet'),
             hasCert: pre.includes('FDIC CERT 3510')
           };
         })()`);
         assert.equal(out.title, 'Bank of America');
         assert.equal(out.hasCap, false);
+        assert.match(out.leads, /^Signing inPasskey or security key/);
         assert.equal(out.fallbackUnknown, true);
         assert.equal(out.hasCert, true);
+      });
+    });
+
+    await workflow('A bank with an unknown login (Vantage Bank Texas) leads with that, has no text-code warning, and old sort links still open', async () => {
+      await runPage('/?bank=3405&q=Vantage%20Bank%20Texas&sort=public', async (evalJs) => {
+        const out = await evalJs(`(async () => {
+          await new Promise((ok, fail) => {
+            const stop = setTimeout(() => fail(new Error('timed out waiting for Vantage shard')), 6000);
+            const tick = () => { if (document.querySelector('#bankDetail .login-answer')) { clearTimeout(stop); ok(true); } else setTimeout(tick, 40); };
+            tick();
+          });
+          const detail = document.getElementById('bankDetail');
+          return {
+            title: detail.querySelector('h2').textContent,
+            leads: detail.querySelector('.login-answer').textContent,
+            red: detail.querySelectorAll('.login-answer .bad, .detail-kpis .bad').length,
+            sort: document.getElementById('sortSelect').value,
+            row: document.querySelector('#banksBody tr').textContent
+          };
+        })()`);
+        assert.equal(out.title, 'Vantage Bank Texas');
+        assert.match(out.leads, /We don’t know yet how this bank protects sign-ins/);
+        assert.equal(out.red, 0);
+        assert.equal(out.sort, 'setup');
+        assert.doesNotMatch(out.row, /text codes/i);
       });
     });
 
@@ -307,7 +338,8 @@ try {
             instVal: document.getElementById('instSelect').value,
             title: detail.querySelector('h2').textContent,
             hasCharter: detail.textContent.includes('NCUA Charter 68588'),
-            hasBadGap: detail.textContent.includes("We don't know how this"),
+            hasBadGap: detail.textContent.includes('We don’t know yet how this'),
+            canTurnOff: detail.textContent.includes('Yes, if you choose to'),
             hasVerifyBox: Boolean(detail.querySelector('.verify-box'))
           };
         })()`);
@@ -315,6 +347,7 @@ try {
         assert.equal(out.title, 'Consumers Credit Union');
         assert.equal(out.hasCharter, true);
         assert.equal(out.hasBadGap, false);
+        assert.equal(out.canTurnOff, true);
         assert.equal(out.hasVerifyBox, true);
       });
     });
@@ -329,7 +362,7 @@ try {
           return { methVisible, rubricRows, contribVisible, url: location.search };
         })()`);
         assert.equal(out.methVisible, true);
-        assert.equal(out.rubricRows, 7);
+        assert.equal(out.rubricRows, 6);
         assert.equal(out.contribVisible, true);
         assert.ok(out.url.includes('tab=contribute'));
       });

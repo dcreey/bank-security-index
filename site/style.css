@@ -691,3 +691,20 @@ footer {
   .stats { grid-template-columns: repeat(2, 1fr); }
   .controls label { flex: 1 1 100%; }
 }
+
+/* The sign-in answer leads each bank's page and each row; website setup is a separate, quieter result. */
+.login-answer {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+}
+.login-answer .k { font-weight: 700; margin-bottom: 0.35rem; }
+.login-answer .badge { font-size: 1.05rem; }
+.login-answer p { margin: 0.5rem 0; }
+.group-row th {
+  padding-top: 1.1rem;
+  background: var(--soft);
+  text-align: left;
+  white-space: normal;
+}

@@ -11,6 +11,7 @@ const AiCopy = require('../lib/ai-copy');
 const UrlState = require('../lib/url-state');
 const Dates = require('../lib/dates');
 const Search = require('../lib/search');
+const Login = require('../lib/login');
 const { buildAll, validatePolicies, validateOverrideNames, shardId, SHARD_COUNT } = require('../tools/build-data');
 
 const ROOT = path.join(__dirname, '..');
@@ -476,7 +477,7 @@ test('ServisFirst and Preferred Bank carry their own facts, not Schwab’s or Le
   // Unscanned institutions come last and stay out of the headline figures.
   const { stats, banks } = index;
   assert.equal(stats.scannedCount + stats.notScannedCount, stats.bankCount);
-  assert.ok(stats.notScannedCount > 0 && banks.slice(-stats.notScannedCount).every((b) => b.notScanned));
+  assert.ok(stats.notScannedCount > 0 && [...banks].sort(Login.compareSetup).slice(-stats.notScannedCount).every((b) => b.notScanned));
   assert.ok(banks.filter((b) => b.notScanned).every((b) => !b.dmarcReject && !b.tls13));
 });
 
@@ -646,4 +647,40 @@ test('Chime is explained as an app, with the two banks its own page names', () =
   assert.equal(Search.notABank('chi'), null);
   assert.equal(Search.notABank('chase'), null);
   assert.equal(Search.notABank(''), null);
+});
+
+// --- 8. Login answers lead; website setup and unknowns never rank a bank ---
+test('The list goes by the sign-in method found; unknown ones come last and website setup never counts', () => {
+  const { index } = buildAll();
+  const banks = index.banks;
+  const at = (id) => banks.findIndex((b) => b.id === id);
+  assert.notEqual(banks[0].bestFactor, 'none-documented');
+  const firstUnknown = banks.findIndex((b) => b.bestFactor === 'none-documented');
+  assert.equal(firstUnknown, index.stats.knownLoginCount);
+  assert.ok(banks.slice(firstUnknown).every((b) => b.bestFactor === 'none-documented'));
+  assert.equal(at('ncua-68588'), 0, 'Consumers Credit Union: keys, and text codes can be turned off');
+  assert.ok(at('fdic-32992') < at('fdic-11063'), 'Morgan Stanley (security keys) before First Citizens (unknown)');
+  const known = banks[0];
+  const low = { ...known, publicHygieneScore: 0, score: 0 }, high = { ...known, publicHygieneScore: 100, score: 100 };
+  assert.equal(Login.compare(low, high), 0);
+  assert.equal(Login.group({ bestFactor: undefined }), Login.UNKNOWN);
+  assert.equal(Login.group({ bestFactor: 'something new' }), Login.UNKNOWN);
+});
+
+test('An unknown sign-in is said plainly, without a text-code warning', () => {
+  for (const t of ['bank', 'credit-union']) {
+    const b = { institutionType: t, bestFactor: 'none-documented', strictestEnforceableStatus: 'unknown' };
+    assert.match(Login.answer(b), /^We don’t know yet how this (bank|credit union) protects sign-ins/);
+    assert.doesNotMatch(Login.answer(b), /text/);
+    assert.equal(Login.textCodes(b), null);
+  }
+  assert.equal(scoring.FACTOR_SHORT['none-documented'], "We don't know yet");
+  assert.match(Login.answer({ bestFactor: 'phishing-resistant', strictestEnforceableStatus: 'unknown' }), /We don’t know yet whether you can turn off/);
+  assert.equal(Login.textCodes({ bestFactor: 'phishing-resistant', strictestEnforceableStatus: 'strong' }), 'Yes, if you choose to');
+});
+
+test('The page shows no combined score', () => {
+  const app = fs.readFileSync(path.join(ROOT, 'site/app.js'), 'utf8');
+  assert.doesNotMatch(app, /\b(b|full|summary)\.(score|uncappedScore|coveragePct|capsApplied|gapSummary)\b/);
+  assert.doesNotMatch(app + fs.readFileSync(path.join(ROOT, 'site/index.html'), 'utf8'), /\/100|0–100|Verified Score/);
 });

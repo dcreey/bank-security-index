@@ -11,6 +11,7 @@ cp lib/ai-copy.js dist/ai-copy.js
 cp lib/url-state.js dist/url-state.js
 cp lib/dates.js dist/dates.js
 cp lib/search.js dist/search.js
+cp lib/login.js dist/login.js
 cp data/index.json data/passive-scans.json dist/data/
 node tools/build-data.js --shards-only --shards-out dist/data/shards
 node tools/build-sitemap.js dist/sitemap.xml

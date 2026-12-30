@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const { RUBRIC_VERSION, AREAS, scoreBank } = require('../lib/scoring');
+const Login = require('../lib/login');
 const { writeLinePerEntryJson } = require('./json-format');
 
 const ROOT = path.join(__dirname, '..');
@@ -206,16 +207,8 @@ function buildAll() {
     return full;
   });
 
-  // Deterministic ordering: highest public hygiene (apples-to-apples nationwide), then overall score, then largest assets.
-  // Institutions we couldn't scan have no score and come last.
-  fullBanks.sort((a, b) =>
-    (Boolean(a.notScanned) - Boolean(b.notScanned)) ||
-    (b.publicHygieneScore - a.publicHygieneScore) ||
-    (b.score - a.score) ||
-    ((b.assetsBillions || 0) - (a.assetsBillions || 0)) ||
-    a.brand.localeCompare(b.brand) ||
-    a.id.localeCompare(b.id)
-  );
+  // Deterministic order: the strongest sign-in method we found, then biggest first; unknown sign-ins last, not compared.
+  fullBanks.sort(Login.compare);
 
   const summaries = fullBanks.map(toSummary);
 

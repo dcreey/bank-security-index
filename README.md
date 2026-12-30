@@ -11,22 +11,16 @@ Part of the [Useful AI Lab](https://usefulailab.org/projects/bank-security-index
 
 ## What this measures (and what it doesn't)
 
-Most security trackers treat bank login protection as a binary checkbox (e.g., "supports passkeys"). In practice, an account is only as strong as its **weakest path in**: strong login methods mean far less if an attacker can fall back to SMS codes, guessable recovery questions, or unguarded outbound transfers.
+An account is only as strong as its **weakest path in**: a passkey means far less if an attacker can fall back to text codes. So for each of the ~7,900 FDIC banks and NCUA credit unions with a public website, the site shows two separate results:
 
-This index scores **all active FDIC-insured U.S. banks and NCUA-insured U.S. credit unions with a public website** (~7,900+ federally insured institutions nationwide, tracked by official **FDIC CERT**, **NCUA Charter Number**, and **Federal Reserve RSSD IDs**) from **0 to 100** across six standards-backed areas:
+1. **Signing in.** The strongest sign-in method found in a bank's own pages or an open dataset, and whether customers can turn off text codes. When nothing says, it shows "We don't know yet".
+2. **Website and email setup.** The share of passive outside checks passed (DMARC, SPF, BIMI, MTA-STS, TLS, HSTS, headers, CAA, DNSSEC, `security.txt`). This says nothing about login safety.
 
-| Area | Max Points | Standards |
-| --- | ---: | --- |
-| Login Strength & Enforceable Policy | 30 | NIST SP 800-63B-4, OWASP ASVS 5.0 (V6) |
-| Account Recovery & Transfer Lockdowns | 20 | NIST SP 800-63B-4, OWASP ASVS 5.0 (V6.4) |
-| Email Anti-Phishing Hygiene | 18 | RFC 9989 / DMARC, RFC 7208 (SPF), BIMI, RFC 8461 (MTA-STS) |
-| Web & Encryption Hygiene | 16 | OWASP ASVS 5.0 (V3, V12), RFC 8446 (TLS 1.3), NIST FIPS 203 (ML-KEM) |
-| Tokenized Open Banking | 8 | FDX API, OAuth 2.0 / CFPB 1033 |
-| Public Vulnerability Disclosure | 8 | RFC 9116 (`security.txt`), ISO/IEC 29147, disclose.io |
+**Order:** the list goes by sign-in group (`lib/login.js`), then biggest first. Banks with unknown sign-ins come last in their own group and aren't compared. Website and email setup never moves a bank up.
 
-**Weakest-link caps:**
-- A bank offering passkeys or hardware security keys that cannot fully disable weak SMS/email/voice fallback is capped at **15/30** on Login and **75/100** overall.
-- A bank with only SMS/voice/email OTP is capped at **70/100** overall. When the login method is unknown, no cap applies.
+`lib/scoring.js` still computes a 0-100 `score` with caps and a `coveragePct` across six areas (login 30, recovery 20, email 18, web 16, open banking 8, disclosure 8), and `data/index.json` still carries it for existing users. The site doesn't show it: unknowns count as zero in it, so it can't compare banks.
+
+**Dates:** every row and check has its own. "Checked" means something opened the source and found the fact, "Updated" means a script copied it from an open dataset, and no date means "Not checked yet".
 
 **Scope caveat:** This index measures observable customer-facing account-takeover protections and public technical hygiene—not a bank's internal security operations, fraud reimbursement outcomes, or financial safety and soundness.
 
@@ -36,7 +30,7 @@ This index scores **all active FDIC-insured U.S. banks and NCUA-insured U.S. cre
 2. **Tier 2 — Cited Public Policies & License-Clean Open Feeds (`data/feeds.json`, `data/policies.json`):** Official FDIC BankFind Suite & NCUA Quarterly Call Report metadata (Public Domain), 2FA Directory (CC-BY-4.0), Passkeys Directory (CC-BY-4.0), disclose.io (CC0-1.0), bounty-targets-data (MIT), Chromium HSTS Preload List (BSD-3-Clause), and verbatim-quoted public institution documentation (optionally surfaced offline using a local open-source LLM and verified character-for-character against cached public pages). Every curated policy claim requires an exact HTTPS URL, contiguous verbatim quote (`<= 300` chars), and date.
 3. **Tier 3 — Reviewer-Checked Customer Reports (`data/policies.json`):** Account-holder verified reports on behind-the-login controls (such as disabling SMS fallback or configuring transfer lockdowns), requiring redacted screenshots or step-by-step verification notes reviewed by a maintainer.
 
-Unknown controls stay `null` (**Unverified**) rather than guessed, and each bank displays its verified **Coverage %** alongside its score and pure **Public Hygiene %**.
+Unknown controls stay `null` and show as **Unknown** rather than guessed.
 
 When nothing answers at the web address in the FDIC or NCUA record, the institution shows as **not scanned**, with no score (`notScanned` and `score: null` in the data), and is left out of averages and percentages.
 
@@ -48,7 +42,7 @@ Zero npm dependencies. Requires Node 22+.
 npm run fetch       # Fetch FDIC + NCUA rosters & open feeds -> data/roster.json, data/feeds.json
 npm run scan        # Run strictly passive public checks -> data/passive-scans.json
 node tools/passive-scan.js --domains a.com,b.com   # Scan just these, keeping every other saved scan
-npm run build-data  # Validate citations and compute scores -> data/index.json
+npm run build-data  # Validate citations and build the list -> data/index.json
 npm run audit       # Run automated pipeline & cross-source quality audit
 npm run check       # Syntax-check all Node & client JS files
 npm test            # Run fast deterministic unit tests
