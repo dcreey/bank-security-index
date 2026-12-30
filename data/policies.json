@@ -2748,6 +2748,85 @@
           "verifiedDate": "2026-12-30"
         }
       }
+    },
+    "cabrillocu.com": {
+      "brand": "Cabrillo Credit Union",
+      "claims": {
+        "passkeysSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Cabrillo Credit Union - Security &amp; Alerts – Digital Banking (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.cabrillocu.com/Digital-Banking/Security-and-Alerts?panel=Can-I-still-use-Push-Authentication-if-Passkey-is",
+          "quote": "The Advanced level combines password security, 2FA, Passkey, authenticator app verification, and push approvals for the highest level of protection.",
+          "contentSha256": "c846b7ffe42211de7cce7fd6a38c9bcb0b1ef46488ff5824ae5c16cadd562014",
+          "verifiedDate": "2026-12-30"
+        },
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Cabrillo Credit Union - Security &amp; Alerts – Digital Banking (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.cabrillocu.com/Digital-Banking/Security-and-Alerts?panel=Can-I-still-use-Push-Authentication-if-Passkey-is",
+          "quote": "For even stronger protection, enable an authenticator app: Android: Toggle Google Authenticator , download the app, scan the QR code, then enter the generated code and click Submit . iPhone: Toggle iPhone Authenticator and follow the same steps.",
+          "contentSha256": "c846b7ffe42211de7cce7fd6a38c9bcb0b1ef46488ff5824ae5c16cadd562014",
+          "verifiedDate": "2026-12-30"
+        }
+      }
+    },
+    "capitolnational.com": {
+      "brand": "Capitol National Bank",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Click here for FAQ&#8217;s for our new digital banking platform (PDF Guide) (local LLM + verbatim verified)",
+          "sourceUrl": "https://capitolnational.com/wp-content/uploads/2021/06/BANNO-FAQs-2021.06.08.01.pdf",
+          "quote": "Authy App - (in app store as Twilio Authy)",
+          "contentSha256": "556cce3f68bdc10fc5f90f8800354a0db20b74c16b6601693579e2aa6f6cd4df",
+          "verifiedDate": "2026-12-30"
+        }
+      }
+    },
+    "cnbtn.com": {
+      "brand": "Citizens National Bank",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Banking Resource Guides Citizens National Bank (local LLM + verbatim verified)",
+          "sourceUrl": "https://www.cnbtn.com/digital-banking-guides/",
+          "quote": "Authy App (A third-party app that generates a one-time passcode. To register you will need an email address and phone number.)",
+          "contentSha256": "2f8e6efa432e8a5f63ac92f3bf2e950b30f7706aace14751b8b8d28d847cb4d5",
+          "verifiedDate": "2026-12-30"
+        }
+      }
+    },
+    "shellfcu.org": {
+      "brand": "Shell Credit Union",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Digital Banking | Shell FCU (archive/PDF + verbatim verified)",
+          "sourceUrl": "https://www.shellfcu.org/Products/DigitalBanking",
+          "quote": "Two Factor Authentication settings can be customized within User Settings under the Security section. Google Authenticator is also available on the Security page should you choose to enroll.",
+          "contentSha256": "a69e70d15fc18835da39863040bc96e50c641910e414bb9fc2b0dff0a564f2ab",
+          "verifiedDate": "2026-12-30"
+        }
+      }
+    },
+    "buckeyebank.com": {
+      "brand": "Buckeye Community Bank",
+      "claims": {
+        "authenticatorAppSupported": {
+          "value": true,
+          "tier": "tier2_policy",
+          "source": "Buckeye Mobile Banking Account Set Up Instructions (PDF Guide) (archive/PDF + verbatim verified)",
+          "sourceUrl": "https://buckeye.bank/wp-content/uploads/2025/06/BCB-Mobile.pdf",
+          "quote": "You can set up authentication using text message, phone call, the Authy app or another authentication app.",
+          "contentSha256": "13f9cebfe558c2918159ee8142cd261b5f2b0f3c247ebff56657ce1a25bf33f5",
+          "verifiedDate": "2026-12-30"
+        }
+      }
     }
   },
   "banks": {}
