@@ -196,6 +196,27 @@ try {
     });
   });
 
+  await workflow('An institution we could not reach (Riverstone Bank) shows as not scanned, without a score', async () => {
+    await runPage('/?bank=10641&q=10641&sort=score', async (evalJs) => {
+      const out = await evalJs(`(async () => {
+        await new Promise((ok, fail) => {
+          const stop = setTimeout(() => fail(new Error('timed out waiting for Riverstone shard')), 6000);
+          const tick = () => { if (document.querySelector('#bankDetail .detail-kpis')) { clearTimeout(stop); ok(true); } else setTimeout(tick, 40); };
+          tick();
+        });
+        const see = document.querySelector('#bankDetail .ai-see');
+        see.open = true;
+        return { row: document.querySelector('#banksBody tr').textContent, detail: document.getElementById('bankDetail').textContent, copy: see.querySelector('pre').textContent };
+      })()`);
+      assert.ok(out.row.includes('Not scanned'), out.row);
+      for (const text of [out.detail, out.copy]) {
+        assert.ok(text.includes("couldn't reach the address on record"));
+        assert.ok(text.includes("We don't know how this bank protects logins"));
+      }
+      for (const text of [out.row, out.detail, out.copy]) assert.doesNotMatch(text, /null|undefined|NaN|\b0 ?\/ ?\d|No strong MFA cap/);
+    });
+  });
+
   if (!SMOKE_ONLY) {
     await workflow('Deep-link directly to Bank of America (?bank=3510) shard and inspect Copy for AI payload', async () => {
       await runPage('/?bank=3510', async (evalJs) => {
@@ -216,13 +237,13 @@ try {
           return {
             title: detail.querySelector('h2').textContent,
             hasCap: detail.textContent.includes('Weakest-link cap'),
-            hasSmsNote: pre.includes('Mobile apps only use SMS 2FA'),
+            fallbackUnknown: detail.textContent.includes('Unknown (fallback lock unverified)') && pre.includes('Unknown (fallback lock unverified)'),
             hasCert: pre.includes('FDIC CERT 3510')
           };
         })()`);
         assert.equal(out.title, 'Bank of America');
-        assert.equal(out.hasCap, true);
-        assert.equal(out.hasSmsNote, true);
+        assert.equal(out.hasCap, false);
+        assert.equal(out.fallbackUnknown, true);
         assert.equal(out.hasCert, true);
       });
     });
@@ -265,7 +286,7 @@ try {
             instVal: document.getElementById('instSelect').value,
             title: detail.querySelector('h2').textContent,
             hasCharter: detail.textContent.includes('NCUA Charter 68588'),
-            hasBadGap: detail.textContent.includes('No strong MFA methods are documented yet'),
+            hasBadGap: detail.textContent.includes("We don't know how this"),
             hasVerifyBox: Boolean(detail.querySelector('.verify-box'))
           };
         })()`);

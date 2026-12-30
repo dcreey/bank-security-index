@@ -9,7 +9,7 @@ const parsers = require('../lib/parsers');
 const scoring = require('../lib/scoring');
 const AiCopy = require('../lib/ai-copy');
 const UrlState = require('../lib/url-state');
-const { buildAll, validatePolicies, shardId, SHARD_COUNT } = require('../tools/build-data');
+const { buildAll, validatePolicies, validateOverrideNames, shardId, SHARD_COUNT } = require('../tools/build-data');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -365,6 +365,65 @@ test('Chromium HSTS Preload rescues WAF-blocked HSTS checks accurately (4 pts wi
   assert.equal(resNoSub.areas.web.checks[2].status, 'partial');
 });
 
+test('An institution whose address nobody answers at is not scanned: no score and no failing marks', () => {
+  const input = perfectInput();
+  const noDns = { spf: { present: false, mechanism: 'missing' }, dmarc: { present: false, policy: 'missing' }, bimi: {}, mtaSts: {}, caa: {}, dnssec: { validated: false } };
+  const tls = (error) => ({ protocol: null, error, method: 'failed', host: null });
+  for (const error of ['ENOTFOUND', 'TIMEOUT', 'ENETUNREACH']) {
+    const res = scoring.scoreBank({
+      bank: input.bank,
+      feeds: { fdic: input.feeds.fdic },
+      scan: { scannedDate: '2026-12-30', dns: noDns, web: { httpStatus: null, httpRedirectsToHttps: null, httpsStatus: null, headersObserved: false, tls: tls(error), headers: {} } }
+    });
+    assert.equal(res.notScanned, "Not scanned: we couldn't reach the address on record");
+    for (const f of ['score', 'uncappedScore', 'publicHygieneScore', 'coveragePct']) assert.equal(res[f], null, f);
+    const checks = Object.values(res.areas).flatMap((a) => a.checks);
+    assert.deepEqual(checks.filter((c) => c.status !== 'unverified').map((c) => c.id), []);
+    assert.ok(Object.values(res.areas).every((a) => a.score === null));
+    assert.equal(res.capsApplied.length, 0);
+    assert.doesNotMatch(res.gapSummary, /DMARC|MTA-STS|TLS/);
+  }
+  // A server that answers, even with an expired certificate, was reached.
+  const expired = perfectInput();
+  expired.scan.web = { ...expired.scan.web, httpStatus: null, httpsStatus: null, tls: tls('CERT_HAS_EXPIRED') };
+  const res = scoring.scoreBank(expired);
+  assert.equal(res.notScanned, null);
+  assert.equal(typeof res.score, 'number');
+});
+
+test('An unknown login method says so, without the no-strong-MFA cap or an SMS warning', () => {
+  const input = perfectInput();
+  input.feeds.passkeysDirectory = null;
+  input.policy = {};
+  const bank = scoring.scoreBank(input);
+  assert.equal(bank.bestFactor, 'none-documented');
+  assert.deepEqual(bank.capsApplied, []);
+  assert.equal(bank.strictestEnforceablePolicy, 'Unknown');
+  assert.ok(bank.gapSummary.includes("We don't know how this bank protects logins"));
+  assert.doesNotMatch(bank.gapSummary, /SMS|MFA/);
+  input.bank.institutionType = 'credit-union';
+  assert.equal(scoring.scoreBank(input).bestFactorLabel, "We don't know how this credit union protects logins");
+});
+
+test('An SMS lock a customer can choose is not described as enforced', () => {
+  const res = scoring.scoreBank(perfectInput());
+  assert.doesNotMatch(res.strictestEnforceablePolicy, /enforced/);
+  assert.match(res.strictestEnforceablePolicy, /optional/);
+});
+
+test('DMARC scoring ignores the removed pct tag and counts t=y as one level lower (RFC 9989)', () => {
+  const dmarcOf = (record) => {
+    const input = perfectInput();
+    input.scan.dns.dmarc = parsers.parseDmarc([record]);
+    return scoring.scoreBank(input).areas.email.checks[0];
+  };
+  assert.equal(dmarcOf('v=DMARC1; p=reject; pct=25').points, 8);
+  assert.equal(dmarcOf('v=DMARC1; p=quarantine; pct=10').points, 5);
+  assert.equal(dmarcOf('v=DMARC1; p=reject; t=y; rua=mailto:a@b.example').points, 5);
+  assert.equal(dmarcOf('v=DMARC1; p=quarantine; t=y').points, 1);
+  assert.equal(dmarcOf('v=DMARC1; p=reject; t=n').points, 8);
+});
+
 // --- 3. Committed dataset integrity & policy citation rules ---
 test('validatePolicies rejects uncited non-null claims', () => {
   const bad = {
@@ -380,6 +439,48 @@ test('validatePolicies rejects uncited non-null claims', () => {
   assert.ok(errs.length >= 2);
 });
 
+test('An override under the wrong registry number fails the build unless it is listed with a reason', () => {
+  const feed = { 'fdic-1': { fdic: { legalName: 'ServisFirst Bank' } }, 'fdic-2': { fdic: { legalName: 'The Huntington National Bank' } }, 'fdic-3': { fdic: { legalName: 'Manufacturers and Traders Trust Company' } } };
+  assert.equal(validateOverrideNames({ 'fdic-1': { brand: 'Charles Schwab Premier Bank' } }, feed).length, 1);
+  assert.equal(validateOverrideNames({ 'fdic-2': { brand: 'Huntington Bank' } }, feed).length, 0);
+  assert.equal(validateOverrideNames({ 'fdic-3': { brand: 'M&T Bank' } }, feed).length, 1);
+  const ex = (legalName, reason) => validateOverrideNames({ 'fdic-3': { brand: 'M&T Bank', nameException: { legalName, reason } } }, feed);
+  assert.equal(ex('Manufacturers and Traders Trust Company', 'Consumer name').length, 0);
+  assert.equal(ex('Manufacturers and Traders Trust Company', '').length, 1);
+  assert.equal(ex('Some Other Bank', 'Consumer name').length, 1);
+  assert.equal(validateOverrideNames({ 'fdic-9': { brand: 'Nobody Bank' } }, feed).length, 1);
+});
+
+test('ServisFirst and Preferred Bank carry their own facts, not Schwab’s or LendingClub’s', () => {
+  const { index, shards } = buildAll();
+  const full = (id) => shards[shardId(id)][id];
+  assert.equal(full('fdic-57993').brand, 'ServisFirst Bank');
+  assert.equal(full('fdic-57993').domain, 'servisfirstbank.com');
+  assert.doesNotMatch(JSON.stringify(full('fdic-57993')), /schwab/i);
+  assert.equal(full('fdic-33539').brand, 'Preferred Bank');
+  assert.equal(full('fdic-33539').domain, 'preferredbank.com');
+  assert.doesNotMatch(JSON.stringify(full('fdic-33539')), /lendingclub/i);
+  assert.equal(full('fdic-33497').domain, 'schwab.com');
+  // Bank of America: a directory note about its apps doesn't show that text codes can't be turned off.
+  for (const id of ['fdic-3510', 'fdic-25178']) {
+    assert.equal(full(id).strictestEnforceableStatus, 'unknown');
+    assert.deepEqual(full(id).capsApplied, []);
+  }
+  // Unscanned institutions come last and stay out of the headline figures.
+  const { stats, banks } = index;
+  assert.equal(stats.scannedCount + stats.notScannedCount, stats.bankCount);
+  assert.ok(stats.notScannedCount > 0 && banks.slice(-stats.notScannedCount).every((b) => b.notScanned));
+  assert.ok(banks.filter((b) => b.notScanned).every((b) => !b.dmarcReject && !b.tls13));
+});
+
+test('Every claim about turning off text codes quotes an official page, not a third-party directory', () => {
+  const policies = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/policies.json'), 'utf8'));
+  for (const [domain, entry] of Object.entries(policies.byDomain)) {
+    const c = entry.claims && entry.claims.canDisableSmsFallback;
+    if (c && c.value !== null) assert.doesNotMatch(c.sourceUrl, /2fa\.directory/, domain);
+  }
+});
+
 test('Committed data/index.json and 64 detail shards are reproducible, valid, and cover all active FDIC banks & NCUA credit unions', () => {
   const committed = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/index.json'), 'utf8'));
   const { index: rebuilt, shards } = buildAll();
@@ -391,9 +492,10 @@ test('Committed data/index.json and 64 detail shards are reproducible, valid, an
   for (const b of committed.banks) {
     assert.ok(typeof b.id === 'string' && /^(?:fdic|ncua)-\d+$/.test(b.id), `valid id for ${b.brand}`);
     assert.ok((b.cert != null && b.cert > 0) || (b.ncuaCharter != null && b.ncuaCharter > 0), `valid registry id for ${b.brand}`);
-    assert.ok(b.score >= 0 && b.score <= 100);
-    assert.ok(b.publicHygieneScore >= 0 && b.publicHygieneScore <= 100);
-    assert.ok(b.coveragePct >= 0 && b.coveragePct <= 100);
+    for (const f of ['score', 'uncappedScore', 'publicHygieneScore', 'coveragePct']) {
+      if (b.notScanned) assert.equal(b[f], null, `${b.id} wasn't scanned, so it has no ${f}`);
+      else assert.ok(Number.isInteger(b[f]) && b[f] >= 0 && b[f] <= 100, `${b.id} ${f} is 0-100`);
+    }
   }
   // Verify deterministic shards contain complete 6-area breakdowns for key FDIC & NCUA institutions
   assert.equal(Object.keys(shards).length, SHARD_COUNT);
