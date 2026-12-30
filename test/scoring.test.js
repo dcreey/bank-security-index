@@ -12,6 +12,7 @@ const UrlState = require('../lib/url-state');
 const Dates = require('../lib/dates');
 const Search = require('../lib/search');
 const Login = require('../lib/login');
+const Plain = require('../lib/plain');
 const { buildAll, validatePolicies, validateOverrideNames, shardId, SHARD_COUNT } = require('../tools/build-data');
 
 const ROOT = path.join(__dirname, '..');
@@ -696,4 +697,13 @@ test('What to do follows what is known, and never claims an unknown bank offers 
   const a = Login.advice({ bestFactor: 'none-documented', notScanned: 'x', domain: 'dead.example' });
   assert.doesNotMatch(a.fake.join(' '), /dead\.example/, 'never sends people to an address that did not answer');
   for (const s of a.sources) assert.ok(/^https:\/\/www\.(cisa|consumerfinance)\.gov\//.test(s.url) && s.quote && Dates.format(s.verifiedDate));
+});
+
+test('Every check has a plain question and reason, and technical words are explained', () => {
+  const full = scoring.scoreBank({ bank: { id: 'fdic-1', cert: 1, brand: 'B', type: 'retail', domain: 'b.example' } });
+  const ids = Object.values(full.areas).flatMap((a) => a.checks.map((c) => c.id));
+  assert.deepEqual(Object.keys(Plain.CHECKS).sort(), ids.sort());
+  for (const [q, why] of Object.values(Plain.CHECKS)) assert.ok(q && /\.$/.test(why));
+  const terms = Plain.TERMS.map(([t]) => t);
+  for (const t of ['DMARC', 'FIDO2', 'ML-KEM', 'HSTS']) assert.ok(terms.includes(t), t);
 });

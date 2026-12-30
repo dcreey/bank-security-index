@@ -710,3 +710,16 @@ footer {
 }
 .what-to-do { margin: 1rem 0; }
 .what-to-do h3, .what-to-do h4 { margin: 0.75rem 0 0.35rem; }
+
+#filters { margin: 4px 0 8px; }
+#filters summary { cursor: pointer; color: var(--accent); }
+
+/* On a phone each row is a card with its own labels, so no column is cut off. */
+@media (max-width: 640px) {
+  .banks-table, .banks-table tbody, .banks-table tr, .banks-table td, .banks-table th { display: block; }
+  .banks-table thead { display: none; }
+  .banks-table tr { border-bottom: 1px solid var(--line); padding: 10px 0; }
+  .banks-table tr.group-row { border-bottom: 0; padding: 0; }
+  .banks-table td { border: 0; padding: 3px 8px; overflow-wrap: anywhere; }
+  .banks-table td[data-label]::before { content: attr(data-label) ": "; font-size: 13px; color: var(--muted); }
+}

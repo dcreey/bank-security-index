@@ -9,6 +9,7 @@
   var Dates = window.BankDates;
   var Search = window.BankSearch;
   var Login = window.BankLogin;
+  var Plain = window.BankPlain;
 
   var PAGE_SIZE = 50;
 
@@ -27,10 +28,10 @@
   };
 
   var TIER_LABELS = {
-    tier1_passive: { text: 'Tier 1 · Passive Scan', cls: 'tier1' },
-    tier2_policy: { text: 'Tier 2 · Cited Policy / Feed', cls: 'tier2' },
-    tier3_customer: { text: 'Tier 3 · Customer Report', cls: 'tier3' },
-    unverified: { text: 'Unverified', cls: 'unverified' }
+    tier1_passive: { text: 'Seen from outside', cls: 'tier1' },
+    tier2_policy: { text: 'Bank page or open dataset', cls: 'tier2' },
+    tier3_customer: { text: 'Customer report', cls: 'tier3' },
+    unverified: { text: 'Nothing found yet', cls: 'unverified' }
   };
 
   var SORT_TEXT = {
@@ -386,7 +387,7 @@
           head: ['Check', 'Result', 'Kind of evidence', 'What we saw', 'Date'],
           rows: sec.checks.map(function (c) {
             return [
-              c.label,
+              Plain.CHECKS[c.id][0],
               resultOf(c, b).text,
               (TIER_LABELS[c.tier] || TIER_LABELS.unverified).text,
               c.summary + (c.quote ? ' | Quote: "' + c.quote + '"' : '') + (c.sourceUrl ? ' (' + c.sourceUrl + ')' : ''),
@@ -510,11 +511,11 @@
       var vBox = el('div', { className: 'verify-box' }, [
         el('strong', { text: 'Do you bank with ' + b.brand + '? Help us find out:' }),
         el('ul', null, unverifiedChecks.map(function (c) {
-          return el('li', { text: c.label });
+          return el('li', { text: Plain.CHECKS[c.id][0] });
         })),
         el('div', { className: 'detail-actions' }, [
-          el('a', { className: 'btn small', href: customerUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Submit redacted customer report (Tier 3) ↗' }),
-          el('a', { className: 'btn ghost small', href: correctionUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Submit official public policy link (Tier 2) ↗' })
+          el('a', { className: 'btn small', href: customerUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Tell us what you see in your account ↗' }),
+          el('a', { className: 'btn ghost small', href: correctionUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Send us the bank’s page about it ↗' })
         ])
       ]);
       box.appendChild(vBox);
@@ -534,10 +535,11 @@
         var tierInfo = TIER_LABELS[c.tier] || TIER_LABELS.unverified;
         var row = el('div', { className: 'check-row' });
         row.appendChild(el('div', { className: 'check-top' }, [
-          el('strong', { text: c.label }),
+          el('strong', { text: Plain.CHECKS[c.id][0] }),
           el('span', { className: 'badge ' + result.cls, text: result.text })
         ]));
-        row.appendChild(el('div', null, c.summary));
+        row.appendChild(el('div', { className: 'note', text: Plain.CHECKS[c.id][1] }));
+        if (c.status !== 'unverified') row.appendChild(el('div', null, 'What we saw: ' + c.summary));
         var meta = el('div', { className: 'check-meta' }, [
           el('span', { className: 'tier ' + tierInfo.cls, text: tierInfo.text })
         ]);
@@ -556,8 +558,8 @@
     });
 
     box.appendChild(el('div', { className: 'detail-actions' }, [
-      el('a', { className: 'btn ghost', href: correctionUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Submit institution correction (Tier 2) ↗' }),
-      el('a', { className: 'btn ghost', href: customerUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Report behind-the-login control (Tier 3) ↗' })
+      el('a', { className: 'btn ghost', href: correctionUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Correct something here ↗' }),
+      el('a', { className: 'btn ghost', href: customerUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Report what you see in your account ↗' })
     ]));
 
     var aiWrap = el('div', { className: 'ai-section' }, [
@@ -700,11 +702,11 @@
           b.notScanned ? el('span', { className: 'subline', text: b.notScanned }) : null,
           el('span', { className: 'subline entry-dates', text: 'Login info: ' + Dates.entry(b).login + ' · Website and email: ' + Dates.entry(b).scan })
         ]),
-        el('td', null, [
+        el('td', { 'data-label': 'How you can sign in' }, [
           el('span', { className: 'badge ' + factorBadgeClass(b.bestFactor), text: b.bestFactorShort }),
           codes ? el('span', { className: 'subline', text: 'Can you turn off text codes? ' + codes }) : null
         ]),
-        el('td', null, [
+        el('td', { 'data-label': 'Website and email setup' }, [
           b.notScanned ? 'Not scanned' : b.publicHygieneScore + '%'
         ]),
         el('td', null, [
@@ -730,6 +732,12 @@
         el('td', { text: a.description })
       ]));
     });
+    var terms = document.getElementById('termsList');
+    terms.innerHTML = '';
+    Plain.TERMS.forEach(function (t) {
+      terms.appendChild(el('li', null, [el('strong', { text: t[0] + ': ' }), t[1]]));
+    });
+
     var srcDiv = document.getElementById('sourcesList');
     srcDiv.innerHTML = '';
     var ul = el('ul', { className: 'plain' });
@@ -764,6 +772,12 @@
     document.getElementById('viewIndex').hidden = view.tab !== 'index';
     document.getElementById('viewMethodology').hidden = view.tab !== 'methodology';
     document.getElementById('viewContribute').hidden = view.tab !== 'contribute';
+  }
+
+  /** Filters start open on a wide screen, and wherever one is in use. */
+  function openFiltersIfNeeded() {
+    var used = ['inst', 'state', 'size', 'type', 'factor', 'cited', 'sort'].some(function (k) { return view[k] !== FIELDS[k].default; });
+    if (used || window.matchMedia('(min-width: 641px)').matches) document.getElementById('filters').open = true;
   }
 
   function renderAll() {
@@ -828,6 +842,7 @@
       .then(function (json) {
         DATA = json;
         populateStates();
+        openFiltersIfNeeded();
         renderStats();
         renderKeyFindings();
         renderMethodology();

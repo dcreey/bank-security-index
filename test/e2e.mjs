@@ -97,7 +97,7 @@ const waitEvent = (sessionId, method, ms = 15000) => new Promise((ok) => {
   listeners.add(l);
 });
 
-async function runPage(urlPath, fn) {
+async function runPage(urlPath, fn, screen) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const errors = [];
@@ -106,6 +106,7 @@ async function runPage(urlPath, fn) {
   try {
     await send('Page.enable', {}, sessionId);
     await send('Runtime.enable', {}, sessionId);
+    if (screen) await send('Emulation.setDeviceMetricsOverride', screen, sessionId);
     const loaded = waitEvent(sessionId, 'Page.loadEventFired');
     await send('Page.navigate', { url: ORIGIN + urlPath }, sessionId);
     assert.ok(await loaded, `page ${urlPath} finished loading`);
@@ -284,6 +285,22 @@ try {
         assert.equal(out.sort, 'setup');
         assert.doesNotMatch(out.row, /text codes/i);
       });
+    });
+
+    await workflow('On a phone, search is near the top and every bank shows its answers without scrolling sideways', async () => {
+      await runPage('/', async (evalJs) => {
+        const out = await evalJs(`(() => {
+          const row = document.querySelector('#banksBody tr:not(.group-row)');
+          const right = Math.max(...[...document.querySelectorAll('#banksBody *')].map((e) => e.getBoundingClientRect().right));
+          return { width: innerWidth, page: document.documentElement.scrollWidth, right, search: document.getElementById('qInput').getBoundingClientRect().bottom + scrollY,
+            label: getComputedStyle(row.children[1], '::before').content, answer: row.children[1].getClientRects().length };
+        })()`);
+        assert.equal(out.width, 375);
+        assert.ok(out.page <= 375 && out.right <= 375, `sticks out: page ${out.page}, table ${out.right}`);
+        assert.ok(out.search < 812, `search box ends at ${out.search}px, below the first screen`);
+        assert.match(out.label, /How you can sign in/);
+        assert.equal(out.answer, 1);
+      }, { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
     });
 
     await workflow('Search by short name: BofA and Citi come first, and Chime is explained as an app', async () => {
