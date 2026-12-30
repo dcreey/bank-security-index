@@ -7,6 +7,7 @@
   var UrlState = window.LabUrlState;
   var AiCopy = window.LabAiCopy;
   var Dates = window.BankDates;
+  var Search = window.BankSearch;
 
   var PAGE_SIZE = 50;
 
@@ -149,7 +150,8 @@
 
   function filteredBanks() {
     if (!DATA) return [];
-    var q = (view.q || '').trim().toLowerCase();
+    var q = Search.norm(view.q);
+    var ranks = {};
     var st = (view.state || 'all').toUpperCase();
     var list = DATA.banks.filter(function (b) {
       if (view.inst !== 'all' && b.institutionType !== view.inst) return false;
@@ -159,18 +161,15 @@
       if (view.factor !== 'all' && b.bestFactor !== view.factor) return false;
       if (view.cited === 'yes' && !b.hasCitedPolicy) return false;
       if (q) {
-        var hay = [
-          b.brand, b.legalName, b.domain, b.id,
-          b.cert != null ? String(b.cert) : '',
-          b.ncuaCharter != null ? String(b.ncuaCharter) : '',
-          b.fedRssd || '', b.city || '', b.state || ''
-        ].join(' ').toLowerCase();
-        if (hay.indexOf(q) < 0) return false;
+        ranks[b.id] = Search.rank(b, q);
+        if (ranks[b.id] === null) return false;
       }
       return true;
     });
 
     list.sort(function (a, b) {
+      // While searching, the closest name comes first, unless the person chose another order.
+      if (q && view.sort === FIELDS.sort.default && ranks[a.id] !== ranks[b.id]) return ranks[a.id] - ranks[b.id];
       // Institutions we couldn't scan have no scores: they come last in every order based on one.
       if (view.sort !== 'name' && view.sort !== 'assets' && Boolean(a.notScanned) !== Boolean(b.notScanned)) return a.notScanned ? 1 : -1;
       if (view.sort === 'score') return (b.score - a.score) || (b.publicHygieneScore - a.publicHygieneScore) || ((b.assetsBillions || 0) - (a.assetsBillions || 0));
@@ -326,6 +325,7 @@
     var list = filteredBanks();
     var pageUrl = UrlState.url(FIELDS, view);
     var sample = list.slice(0, 60);
+    var notBank = Search.notABank(view.q);
     return AiCopy.build({
       intro: 'U.S. Bank Cybersecurity Readiness Index (Useful AI Lab) — observable customer-facing account-takeover protections across ' + DATA.stats.bankCount.toLocaleString('en-US') + ' U.S. FDIC banks and NCUA credit unions.',
       url: pageUrl,
@@ -338,7 +338,7 @@
             DATA.stats.dmarcRejectCount.toLocaleString('en-US') + ' DMARC p=reject; ' +
             DATA.stats.postQuantumTlsCount.toLocaleString('en-US') + ' TLS 1.3 Post-Quantum ML-KEM; ' +
             DATA.stats.validSecurityTxtCount.toLocaleString('en-US') + ' valid security.txt.'
-          ],
+          ].concat(notBank ? [notBank.text + ' Quote: "' + notBank.quote + '" (' + notBank.sourceUrl + ', ' + Dates.label('Checked', notBank.verifiedDate) + ')'] : []),
           table: {
             head: ['Institution', 'Registry ID', 'State', 'Assets', 'Score /100', 'Public Hygiene', 'Best Login Factor', 'Strictest Enforceable Policy', 'Coverage', 'Login info', 'Website and email'],
             rows: sample.map(function (b) {
@@ -636,7 +636,35 @@
     host.appendChild(el('button', { type: 'button', className: 'ghost small', text: 'Next →', disabled: page >= totalPages, onClick: function () { go(page + 1); } }));
   }
 
+  function renderNotBank() {
+    var box = document.getElementById('notBank');
+    var n = Search.notABank(view.q);
+    box.innerHTML = '';
+    box.hidden = !n;
+    if (!n) return;
+    box.appendChild(el('p', { text: n.text }));
+    box.appendChild(el('p', null, n.banks.map(function (id) {
+      var b = findInstitutionByParam(id.replace('fdic-', ''));
+      return b && el('button', { type: 'button', className: 'ghost small', text: b.brand, onClick: function () { openBank(b); } });
+    })));
+    box.appendChild(el('p', { className: 'note' }, [
+      n.name + ' says: “' + n.quote + '” ',
+      el('a', { href: n.sourceUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Source ↗' }),
+      ' · ' + Dates.label('Checked', n.verifiedDate)
+    ]));
+  }
+
+  function openBank(b) {
+    view.tab = 'index';
+    view.bank = bankParamFor(b);
+    UrlState.sync(FIELDS, view, { push: true });
+    renderAll();
+    var det = document.getElementById('bankDetail');
+    if (det && det.scrollIntoView) det.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   function renderTable() {
+    renderNotBank();
     var list = filteredBanks();
     var total = list.length;
     var totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -667,20 +695,13 @@
 
     var activeInst = findInstitutionByParam(view.bank);
     pageItems.forEach(function (b) {
-      var openBank = function () {
-        view.tab = 'index';
-        view.bank = bankParamFor(b);
-        UrlState.sync(FIELDS, view, { push: true });
-        renderAll();
-        var det = document.getElementById('bankDetail');
-        if (det && det.scrollIntoView) det.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      };
+      var open = function () { openBank(b); };
 
       var isSel = activeInst && activeInst.id === b.id;
       var actuallyCapped = b.uncappedScore > b.score;
       var tr = el('tr', { className: isSel ? 'selected' : '' }, [
         el('td', null, [
-          el('button', { type: 'button', className: 'bank-name-btn', text: b.brand, onClick: openBank }),
+          el('button', { type: 'button', className: 'bank-name-btn', text: b.brand, onClick: open }),
           el('span', { className: 'subline', text: regShort(b) + (b.state ? ' · ' + b.state : '') + ' · ' + b.domain + ' · ' + formatAssets(b) }),
           b.notScanned ? el('span', { className: 'subline', text: b.notScanned }) : null,
           el('span', { className: 'subline entry-dates', text: 'Login info: ' + Dates.entry(b).login + ' · Website and email: ' + Dates.entry(b).scan })
@@ -703,7 +724,7 @@
             type: 'button',
             className: isSel ? 'small' : 'ghost small',
             text: isSel ? 'Viewing' : 'Inspect',
-            onClick: openBank
+            onClick: open
           })
         ])
       ]);

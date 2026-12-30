@@ -253,6 +253,22 @@ try {
       });
     });
 
+    await workflow('Search by short name: BofA and Citi come first, and Chime is explained as an app', async () => {
+      await runPage('/?q=BofA', async (evalJs) => {
+        const type = (q) => evalJs(`(() => {
+          const i = document.getElementById('qInput');
+          if (${JSON.stringify(q)}) { i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input', { bubbles: true })); }
+          const n = document.getElementById('notBank');
+          return { first: document.querySelector('#banksBody .bank-name-btn')?.textContent, note: n.hidden ? '' : n.textContent };
+        })()`);
+        assert.equal((await type('')).first, 'Bank of America');
+        assert.equal((await type('Citi')).first, 'Citibank');
+        const chime = await type('Chime');
+        assert.match(chime.note, /isn't a bank.*The Bancorp Bank.*Stride Bank.*Checked \w+ \d+, \d{4}/);
+        assert.equal((await type('Chase')).note, '');
+      });
+    });
+
     await workflow('Filter Texas banks (?state=TX) and paginate to page 2', async () => {
       await runPage('/?state=TX', async (evalJs) => {
         const out = await evalJs(`(() => {

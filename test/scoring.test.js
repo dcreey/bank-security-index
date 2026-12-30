@@ -10,6 +10,7 @@ const scoring = require('../lib/scoring');
 const AiCopy = require('../lib/ai-copy');
 const UrlState = require('../lib/url-state');
 const Dates = require('../lib/dates');
+const Search = require('../lib/search');
 const { buildAll, validatePolicies, validateOverrideNames, shardId, SHARD_COUNT } = require('../tools/build-data');
 
 const ROOT = path.join(__dirname, '..');
@@ -619,4 +620,30 @@ test('Banks sharing a website but not its help pages say why their answers diffe
   assert.match(full('fdic-25178').sharedSiteNote, /^Shares the website bankofamerica\.com with Bank of America\./);
   for (const id of ['fdic-27389', 'fdic-5146']) assert.match(full(id).sharedSiteNote, /with Wells Fargo\./);
   for (const id of ['fdic-3510', 'fdic-3511', 'fdic-57993']) assert.equal(full(id).sharedSiteNote, null);
+});
+
+// --- 7. Search ---
+test('Common short names find the bank people mean first', () => {
+  const banks = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/index.json'), 'utf8')).banks;
+  const find = (text) => {
+    const q = Search.norm(text);
+    return banks.map((b) => [Search.rank(b, q), b]).filter(([r]) => r !== null).sort((x, y) => x[0] - y[0] || (y[1].assetsBillions || 0) - (x[1].assetsBillions || 0)).map(([, b]) => b.id);
+  };
+  const first = { BofA: 'fdic-3510', Citi: 'fdic-7213', chase: 'fdic-628', 'jp morgan': 'fdic-628', 'us bank': 'fdic-6548', 'U.S. Bank': 'fdic-6548', amex: 'fdic-27471', 'M&T': 'fdic-588', 'Navy Fed': 'ncua-5536', etrade: 'fdic-34221', '5/3': 'fdic-6672', wells: 'fdic-3511', 'capital one': 'fdic-4297', 'sofi.com': 'fdic-26881', 628: 'fdic-628', regions: 'fdic-12368' };
+  for (const [text, id] of Object.entries(first)) assert.equal(find(text)[0], id, text);
+  assert.ok(find('raleigh first citizens').includes('fdic-11063'), 'words in any order');
+  assert.equal(find('zzzz').length, 0);
+  const ids = new Set(banks.map((b) => b.id));
+  for (const id of Object.keys(Search.ALIASES)) assert.ok(ids.has(id), id);
+});
+
+test('Chime is explained as an app, with the two banks its own page names', () => {
+  const n = Search.notABank('chime');
+  assert.deepEqual(n.banks, ['fdic-35444', 'fdic-4091']);
+  assert.match(n.sourceUrl, /^https:\/\/help\.chime\.com\//);
+  assert.match(Dates.label('Checked', n.verifiedDate), /^Checked \w+ \d+, \d{4}$/);
+  assert.ok(Search.notABank('Chime Bank'));
+  assert.equal(Search.notABank('chi'), null);
+  assert.equal(Search.notABank('chase'), null);
+  assert.equal(Search.notABank(''), null);
 });
