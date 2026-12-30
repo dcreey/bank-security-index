@@ -171,8 +171,8 @@ async function probeTls(domain, timeoutMs = 5000) {
   const hosts = domain.split('.').length > 2 ? [domain, `www.${domain}`] : [`www.${domain}`, domain];
   for (const host of hosts) {
     let base = await tlsConnectOnce(host, {}, timeoutMs);
-    // Retry over IPv4 explicitly when default dual-stack connect times out (avoids broken AAAA routes)
-    if (!base.ok && base.error === 'TIMEOUT') {
+    // Retry over IPv4 explicitly when default dual-stack connect times out or has no route (avoids broken AAAA routes)
+    if (!base.ok && /^(?:TIMEOUT|ENETUNREACH|EHOSTUNREACH)$/.test(base.error)) {
       base = await tlsConnectOnce(host, { family: 4 }, timeoutMs + 2500);
     }
     if (base.ok && base.protocol) {
@@ -358,7 +358,7 @@ async function scanTarget(target, scannedDate, opts = {}) {
 function needsRetry(res) {
   if (!res) return true;
   if (res.dns && res.dns.dnssec && res.dns.dnssec.validated === null) return true;
-  if (res.web && res.web.tls && !res.web.tls.protocol && /TIMEOUT|ECONNRESET|EAI_AGAIN/i.test(res.web.tls.error || '')) return true;
+  if (res.web && res.web.tls && !res.web.tls.protocol && /TIMEOUT|ECONNRESET|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH/i.test(res.web.tls.error || '')) return true;
   if (res.web && res.web.tls && res.web.tls.protocol && res.web.httpsStatus === null) return true;
   return false;
 }
