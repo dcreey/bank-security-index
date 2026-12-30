@@ -1,7 +1,7 @@
 {
   "schemaVersion": "2.0.0",
   "audited": "2026-12-30",
-  "policyNote": "Every non-null claim must carry an exact sourceUrl, a verbatim contiguous substring quote from that sourceUrl (capped at <= 300 chars for fair use), a tier ('tier2_policy' or 'tier3_customer'), and a verifiedDate (YYYY-MM-DD). Optional 'charters' restricts domain claims to specific retail consumer charters (preventing 1-office commercial/sweep sister charters from inheriting retail policies). Unknown behind-the-login controls stay null and are never guessed.",
+  "policyNote": "Every non-null claim must carry an exact sourceUrl, a verbatim contiguous substring quote from that sourceUrl (capped at <= 300 chars for fair use), a tier ('tier2_policy' or 'tier3_customer'), and a verifiedDate (YYYY-MM-DD). Optional 'charters' restricts domain claims to specific retail consumer charters (preventing 1-office commercial/sweep sister charters from inheriting retail policies). Unknown behind-the-login controls stay null and are never guessed. An optional 'readNote' records what a bank's page says when it isn't enough to count as a claim; it needs the same source, quote and date, and never affects the login answer or the counts.",
   "byDomain": {
     "chase.com": {
       "brand": "Chase",
@@ -265,15 +265,6 @@
           "source": "SoFi Support Center",
           "sourceUrl": "https://support.sofi.com/hc/en-us/articles/what-is-an-authenticator-app",
           "quote": "Authenticator apps generate a time-based one-time password (OTP) as a verification source. SoFi supports apps like Google Authenticator, Microsoft Authenticator, LastPass, Okta, Authy and others, which allow our members a more-secure mechanism to protect their accounts.",
-          "verifiedDate": "2026-12-29"
-        },
-        "securityAlerts": {
-          "value": true,
-          "tier": "tier2_policy",
-          "source": "Set Up These 10 Mobile Banking Alerts to Secure Your Accounts | SoFi (local LLM + verbatim verified)",
-          "sourceUrl": "https://www.sofi.com/learn/content/account-alerts-to-use/",
-          "quote": "If you receive a mobile banking alert or bank notification, you may or may not need to take action.",
-          "contentSha256": "86c28df4441a815099535e4c7f6001648ae70e7423aa057261e3981a8be4bb2c",
           "verifiedDate": "2026-12-29"
         }
       }
@@ -554,15 +545,6 @@
           "sourceUrl": "https://www.ameriprise.com/customer-service/passkey-faq",
           "quote": "Passkeys unlock your device using your biometrics or a PIN. Unlike passwords, passkeys can only exist on a user’s device(s) to log in to websites and apps.",
           "contentSha256": "f13f226353e21405d809cafe17fab8d5b55ca9216fca51e6a95996a644303ce6",
-          "verifiedDate": "2026-12-29"
-        },
-        "securityAlerts": {
-          "value": true,
-          "tier": "tier2_policy",
-          "source": "How you can protect your information | Ameriprise Financial (local LLM + verbatim verified)",
-          "sourceUrl": "https://www.ameriprise.com/privacy-security-fraud/protect-yourself",
-          "quote": "Be sure to add a mobile number, which will help you verify your identity, recover your account or receive security alerts.",
-          "contentSha256": "c9357a9158d7d7e990a3b951415eade96efc814f9f521202e8ccd1e2abca1bfa",
           "verifiedDate": "2026-12-29"
         }
       }
@@ -2511,34 +2493,13 @@
     },
     "chainbridgebank.com": {
       "brand": "Chain Bridge Bank, National Association",
-      "claims": {
-        "hardwareKeySupported": {
-          "value": true,
-          "tier": "tier2_policy",
-          "source": "Online Banking Agreement | Chain Bridge Bank, N.A. (reviewed + verbatim verified)",
-          "sourceUrl": "https://www.chainbridgebank.com/disclosures/online-banking-agreement",
-          "quote": "Customers must use authentication methods supported by the Bank’s digital platforms (e.g., FIDO2-compliant hardware security keys, passkeys, authenticator apps, hardware tokens, biometrics",
-          "contentSha256": "4d8161edc0f1bfc8b071c6ca1deadbc1787627aca9a0a7e24dd17088b547026a",
-          "verifiedDate": "2026-12-29"
-        },
-        "passkeysSupported": {
-          "value": true,
-          "tier": "tier2_policy",
-          "source": "Online Banking Agreement | Chain Bridge Bank, N.A. (reviewed + verbatim verified)",
-          "sourceUrl": "https://www.chainbridgebank.com/disclosures/online-banking-agreement",
-          "quote": "Customers must use authentication methods supported by the Bank’s digital platforms (e.g., FIDO2-compliant hardware security keys, passkeys, authenticator apps, hardware tokens, biometrics",
-          "contentSha256": "4d8161edc0f1bfc8b071c6ca1deadbc1787627aca9a0a7e24dd17088b547026a",
-          "verifiedDate": "2026-12-29"
-        },
-        "authenticatorAppSupported": {
-          "value": true,
-          "tier": "tier2_policy",
-          "source": "Online Banking Agreement | Chain Bridge Bank, N.A. (reviewed + verbatim verified)",
-          "sourceUrl": "https://www.chainbridgebank.com/disclosures/online-banking-agreement",
-          "quote": "Customers must use authentication methods supported by the Bank’s digital platforms (e.g., FIDO2-compliant hardware security keys, passkeys, authenticator apps, hardware tokens, biometrics",
-          "contentSha256": "4d8161edc0f1bfc8b071c6ca1deadbc1787627aca9a0a7e24dd17088b547026a",
-          "verifiedDate": "2026-12-29"
-        }
+      "claims": {},
+      "readNote": {
+        "text": "Chain Bridge Bank's agreement gives security keys, passkeys and authenticator apps as examples of methods it may accept. It doesn't say which ones customers can use today, so we don't count any of them.",
+        "source": "Online Banking Agreement | Chain Bridge Bank, N.A. (page read by an AI model)",
+        "sourceUrl": "https://www.chainbridgebank.com/disclosures/online-banking-agreement",
+        "quote": "The Bank identifies the authentication methods it currently permits through the Online Banking Platforms and/or its website and may add, remove, or change the permitted methods at any time in its sole discretion.",
+        "verifiedDate": "2026-12-30"
       }
     },
     "resoundcu.org": {
@@ -2566,16 +2527,13 @@
     },
     "firstinterstatebank.com": {
       "brand": "First Interstate Bank",
-      "claims": {
-        "authenticatorAppSupported": {
-          "value": true,
-          "tier": "tier2_policy",
-          "source": "Step-Up Authentication Now Available | First Interstate Bank (reviewed + verbatim verified)",
-          "sourceUrl": "https://www.firstinterstatebank.com/company/news/step-up-authentication-now-available",
-          "quote": "Like Multi-Factor Authentication (MFA), you will be asked to confirm your identity through SMS, voice/phone call, or an authenticator app.",
-          "contentSha256": "589a09be455c75ebf18c3cb29f706eeb2f93df3dc05ee6978f9decb1470180cc",
-          "verifiedDate": "2026-12-29"
-        }
+      "claims": {},
+      "readNote": {
+        "text": "First Interstate asks for a text, phone call or authenticator app code when you open Zelle or change your settings. The page doesn't say what protects signing in, so we don't count it as a login method.",
+        "source": "Step-Up Authentication Now Available | First Interstate Bank (page read by an AI model)",
+        "sourceUrl": "https://www.firstinterstatebank.com/company/news/step-up-authentication-now-available",
+        "quote": "Like Multi-Factor Authentication (MFA), you will be asked to confirm your identity through SMS, voice/phone call, or an authenticator app.",
+        "verifiedDate": "2026-12-30"
       }
     },
     "firstoklahomabank.com": {
@@ -2905,6 +2863,17 @@
           "contentSha256": "0739a1e6a903a4b2db159e1731c0c6b2e249c3feb8f9520a656459675e416052",
           "verifiedDate": "2026-12-30"
         }
+      }
+    },
+    "americanexpress.com": {
+      "brand": "American Express National Bank",
+      "claims": {},
+      "readNote": {
+        "text": "American Express offers passkeys for signing in to an Amex account in a web browser, but not in its app. Its page doesn't say whether that includes savings accounts at its bank, so we don't count it.",
+        "source": "What are passkeys and how do they work? | Amex US (page read by an AI model)",
+        "sourceUrl": "https://www.americanexpress.com/us/customer-service/faq.passkeys.html",
+        "quote": "Passkeys are currently available when accessing your Amex account online through a web browser. They are not yet supported in the Amex App.",
+        "verifiedDate": "2026-12-30"
       }
     }
   },

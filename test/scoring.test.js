@@ -542,3 +542,32 @@ test('Vendored lab kit files in lib/ match their sha256 headers and work cleanly
   assert.ok(txt.includes('Chase'));
   assert.ok(txt.includes('FDIC BankFind'));
 });
+
+// --- 4. Claims say only what their source says ---
+test('Examples, step-up prompts and generic articles are not counted as login methods or alerts', () => {
+  const { index, shards } = buildAll();
+  const full = (id) => shards[shardId(id)][id];
+  const row = (id) => index.banks.find((b) => b.id === id);
+  for (const id of ['fdic-58595', 'fdic-1105', 'fdic-27471']) { // Chain Bridge, First Interstate, American Express
+    assert.equal(row(id).bestFactor, 'none-documented', id);
+    assert.equal(row(id).hasCitedPolicy, false, id);
+    assert.match(full(id).readNote.sourceUrl, /^https:\/\//);
+    assert.match(full(id).readNote.verifiedDate, /^\d{4}-\d{2}-\d{2}$/);
+  }
+  for (const id of ['fdic-26881', 'fdic-58303']) { // SoFi, Ameriprise
+    assert.equal(full(id).areas.recovery.checks.find((c) => c.id === 'recovery.securityAlerts').status, 'unverified', id);
+  }
+  const policies = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/policies.json'), 'utf8'));
+  assert.equal(index.stats.citedPolicyDomainsCount, Object.values(policies.byDomain).filter((e) => Object.keys(e.claims).length).length);
+  assert.equal(validatePolicies({ byDomain: { 'x.com': { claims: {}, readNote: { text: 'Says so', quote: 'Says so', sourceUrl: '', verifiedDate: '2026-12-30' } } } }).length, 1);
+});
+
+test('BIMI needs pct=100 only under p=quarantine, as its draft says', () => {
+  const pts = (policy, pct) => {
+    const f = scoring.scoreBank({ bank: { id: 'fdic-1', cert: 1, brand: 'B', type: 'retail', domain: 'b.example' }, scan: { scannedDate: '2026-12-29', dns: { dmarc: { present: true, policy, pct, record: 'v=DMARC1; p=' + policy }, bimi: { present: true, hasLogo: true, hasAuthority: true } }, web: { tls: { protocol: 'TLSv1.3' } } } });
+    return f.areas.email.checks.find((c) => c.id === 'email.bimi').points;
+  };
+  assert.equal(pts('reject', 10), 3);
+  assert.equal(pts('quarantine', 10), 0);
+  assert.equal(pts('quarantine', 100), 3);
+});

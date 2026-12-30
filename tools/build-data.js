@@ -47,6 +47,8 @@ function validatePolicies(policies) {
         if (!claim.quote || String(claim.quote).trim().length < 5) errors.push(`${prefix} ${id}.${field}: missing verbatim quote`);
         if (!claim.verifiedDate || !/^\d{4}-\d{2}-\d{2}$/.test(claim.verifiedDate)) errors.push(`${prefix} ${id}.${field}: invalid verifiedDate`);
       }
+      const n = entry.readNote;
+      if (n && !(n.text && /^https:\/\//.test(n.sourceUrl || '') && String(n.quote || '').trim().length >= 5 && /^\d{4}-\d{2}-\d{2}$/.test(n.verifiedDate || ''))) errors.push(`${prefix} ${id}.readNote: needs text, https sourceUrl, quote and verifiedDate`);
     }
   };
   checkGroup('Domain', policies.byDomain);
@@ -99,6 +101,7 @@ function mergePolicy(policies, inst) {
   const idEntry = (policies.banks && (policies.banks[inst.id] || (inst.cert != null && policies.banks[String(inst.cert)]))) || null;
   if (!domEntry && !idEntry) return {};
   return {
+    readNote: (idEntry && idEntry.readNote) || (domEntry && domEntry.readNote) || null,
     claims: {
       ...(domEntry && domEntry.claims ? domEntry.claims : {}),
       ...(idEntry && idEntry.claims ? idEntry.claims : {})
@@ -183,6 +186,7 @@ function buildAll() {
       policy: mergedPolicy
     });
     full.sizeTier = sizeTierOf(full.assetsBillions);
+    full.readNote = mergedPolicy.readNote || null;
     full.hasCitedPolicy = Boolean(mergedPolicy.claims && Object.keys(mergedPolicy.claims).length > 0);
     return full;
   });
@@ -237,7 +241,7 @@ function buildAll() {
     phishingResistantNoWeakFallbackCount: summaries.filter((b) => b.bestFactor === 'phishing-resistant' && b.strictestEnforceableStatus === 'strong').length,
     weakFallbackConfirmedCount: summaries.filter((b) => b.caps.includes('weak-fallback-cap')).length,
     citedPolicyInstitutionsCount: summaries.filter((b) => b.hasCitedPolicy).length,
-    citedPolicyDomainsCount: Object.keys(policies.byDomain || {}).length,
+    citedPolicyDomainsCount: Object.values(policies.byDomain || {}).filter((e) => Object.values(e.claims || {}).some((c) => c && c.value != null)).length,
     dmarcRejectCount: summaries.filter((b) => b.dmarcReject).length,
     tls13Count: summaries.filter((b) => b.tls13).length,
     postQuantumTlsCount: summaries.filter((b) => b.postQuantum).length,

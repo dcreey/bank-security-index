@@ -384,7 +384,7 @@
           'Strictest Enforceable Policy: ' + b.strictestEnforceablePolicy,
           b.capsApplied.length ? ('Caps Applied: ' + b.capsApplied.map(function (c) { return c.label + ' — ' + c.reason; }).join(' ')) : 'Caps Applied: None',
           'Plain-English Gap Summary: ' + b.gapSummary
-        ]
+        ].concat(b.readNote ? ['Read but not counted: ' + b.readNote.text + ' Quote: "' + b.readNote.quote + '" (' + b.readNote.sourceUrl + ', checked ' + b.readNote.verifiedDate + ')'] : [])
       }
     ];
     DATA.areas.forEach(function (areaMeta) {
@@ -489,6 +489,16 @@
       el('strong', { text: 'Plain-English gap summary: ' }),
       b.gapSummary
     ]));
+
+    if (b.readNote) {
+      box.appendChild(el('div', { className: 'gap-box' }, [
+        el('strong', { text: 'What we read, but don\u2019t count: ' }),
+        b.readNote.text + ' ',
+        el('a', { href: b.readNote.sourceUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Source ↗' }),
+        ' (checked ' + b.readNote.verifiedDate + ')',
+        el('blockquote', { className: 'quote', text: '“' + b.readNote.quote + '”' })
+      ]));
+    }
 
     // Targeted "Help verify" callout listing exact unverified behind-the-login / policy checks
     var unverifiedChecks = [];
