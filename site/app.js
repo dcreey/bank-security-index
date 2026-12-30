@@ -76,6 +76,21 @@
     return 'muted';
   }
 
+  function scoreText(b) {
+    return b.notScanned ? 'Not scanned' : b.score + '/100';
+  }
+
+  function pctText(n) {
+    return n == null ? '—' : n + '%';
+  }
+
+  /** 'all 7,853 institutions', or how many of them could be scanned. */
+  function scannedScope() {
+    var s = DATA.stats;
+    if (!s.notScannedCount) return 'all ' + s.bankCount.toLocaleString('en-US') + ' institutions';
+    return 'the ' + s.scannedCount.toLocaleString('en-US') + ' institutions we could scan (' + s.notScannedCount.toLocaleString('en-US') + " more aren't scored: we couldn't reach the address on record)";
+  }
+
   function formatAssets(b) {
     if (b.assetsBillions == null) return '—';
     if (b.assetsBillions >= 1) return '$' + b.assetsBillions.toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'B';
@@ -155,6 +170,8 @@
     });
 
     list.sort(function (a, b) {
+      // Institutions we couldn't scan have no scores: they come last in every order based on one.
+      if (view.sort !== 'name' && view.sort !== 'assets' && Boolean(a.notScanned) !== Boolean(b.notScanned)) return a.notScanned ? 1 : -1;
       if (view.sort === 'score') return (b.score - a.score) || (b.publicHygieneScore - a.publicHygieneScore) || ((b.assetsBillions || 0) - (a.assetsBillions || 0));
       if (view.sort === 'assets') return ((b.assetsBillions || 0) - (a.assetsBillions || 0)) || (b.publicHygieneScore - a.publicHygieneScore);
       if (view.sort === 'login') return (b.areaScores.login - a.areaScores.login) || (b.score - a.score);
@@ -184,9 +201,9 @@
     var s = DATA.stats;
     var bar = document.getElementById('statsBar');
     bar.innerHTML = '';
-    var pct = function (n) { return s.bankCount ? Math.round((n / s.bankCount) * 100) + '%' : '0%'; };
+    var pct = function (n) { return s.scannedCount ? Math.round((n / s.scannedCount) * 100) + '%' : '0%'; };
     var cards = [
-      { num: s.bankCount.toLocaleString('en-US'), lbl: s.fdicBankCount.toLocaleString('en-US') + ' FDIC banks + ' + s.ncuaCreditUnionCount.toLocaleString('en-US') + ' NCUA credit unions' },
+      { num: s.bankCount.toLocaleString('en-US'), lbl: s.fdicBankCount.toLocaleString('en-US') + ' FDIC banks + ' + s.ncuaCreditUnionCount.toLocaleString('en-US') + ' NCUA credit unions' + (s.notScannedCount ? ' (' + s.notScannedCount.toLocaleString('en-US') + ' not scanned)' : '') },
       { num: s.dmarcRejectCount.toLocaleString('en-US') + ' (' + pct(s.dmarcRejectCount) + ')', lbl: 'Enforce DMARC p=reject' },
       { num: s.postQuantumTlsCount.toLocaleString('en-US') + ' (' + pct(s.postQuantumTlsCount) + ')', lbl: 'TLS 1.3 + Post-Quantum (ML-KEM)' },
       { num: s.validSecurityTxtCount.toLocaleString('en-US') + ' (' + pct(s.validSecurityTxtCount) + ')', lbl: 'Valid RFC 9116 security.txt' },
@@ -220,7 +237,7 @@
     var items = [];
     items.push(el('li', null, [
       el('strong', { text: megaStrong.length + ' of ' + megaAll.length + ' mega-banks ($100B+)' }),
-      ' are currently verified to support FIDO2 hardware keys or passkeys with weak SMS/voice fallbacks disabled' +
+      ' are currently verified to support FIDO2 hardware keys or passkeys and to let customers turn off weak SMS/voice codes' +
       (megaWeakConfirmed.length
         ? (' (' + megaWeakConfirmed.map(function (b) { return b.brand; }).join(', ') + ' confirmed to retain SMS fallback; remaining mega-banks unverified behind the login).')
         : ' (behind-the-login fallback lock remains unverified for most institutions).')
@@ -230,14 +247,14 @@
       var names = strongList.map(function (b) { return b.brand + ' (' + b.state + ')'; }).join(', ');
       items.push(el('li', null, [
         el('strong', { text: strongList.length + ' verified U.S. exception' + (strongList.length === 1 ? '' : 's') + ' so far: ' }),
-        names + ' publicly documents FIDO2 hardware security keys/passkeys and a toggle that removes SMS/voice MFA challenges (requiring Passkey or Push Authorization).'
+        names + ' publicly documents FIDO2 hardware security keys/passkeys and an optional setting that removes SMS/voice MFA challenges (requiring Passkey or Push Authorization).'
       ]));
     }
 
     items.push(el('li', null, [
       el('strong', { text: 'Nationwide vs. policy-audited scope: ' }),
-      'Public Hygiene (Tier 1 DNS/TLS/HSTS/security.txt) is measured apples-to-apples across all ' +
-      s.bankCount.toLocaleString('en-US') + ' institutions. Behind-the-login & policy claims are verified via verbatim citations for ' +
+      'Public Hygiene (Tier 1 DNS/TLS/HSTS/security.txt) is measured apples-to-apples across ' +
+      scannedScope() + '. Behind-the-login & policy claims are verified via verbatim citations for ' +
       (s.citedPolicyDomainsCount || 0) + ' of ' + (s.uniqueDomains || s.bankCount).toLocaleString('en-US') + ' unique domains so far (' +
       s.phishingResistantCount + ' passkeys/security keys; ' + (s.hardwareKeyCount || 0) + ' FIDO hardware keys)—so the table defaults to Public Hygiene %.'
     ]));
@@ -329,11 +346,11 @@
                 regShort(b),
                 b.state || '—',
                 formatAssets(b),
-                b.score + '/100',
-                b.publicHygieneScore + '%',
+                scoreText(b),
+                pctText(b.publicHygieneScore),
                 b.bestFactorShort,
                 b.strictestEnforceablePolicy,
-                b.coveragePct + '%'
+                pctText(b.coveragePct)
               ];
             }),
             total: list.length,
@@ -349,7 +366,7 @@
       ],
       caveats: [
         'Measures observable customer-facing protections and public web/email technical hygiene, not internal security operations or financial safety.',
-        'Public Hygiene % (Tier 1 passive DNS/TLS/HSTS/security.txt) is apples-to-apples across all ' + DATA.stats.bankCount.toLocaleString('en-US') + ' institutions. Only ' + (DATA.stats.citedPolicyDomainsCount || 0) + ' of ' + (DATA.stats.uniqueDomains || DATA.stats.bankCount).toLocaleString('en-US') + ' unique domains have verbatim Tier 2 policy citations so far; unverified controls score 0 and lower Coverage % rather than being guessed.'
+        'Public Hygiene % (Tier 1 passive DNS/TLS/HSTS/security.txt) is apples-to-apples across ' + scannedScope() + '. Only ' + (DATA.stats.citedPolicyDomainsCount || 0) + ' of ' + (DATA.stats.uniqueDomains || DATA.stats.bankCount).toLocaleString('en-US') + ' unique domains have verbatim Tier 2 policy citations so far; unverified controls score 0 and lower Coverage % rather than being guessed.'
       ],
       question: 'Which institutions in this list have the strongest verified protections, and where does low policy coverage mean a score simply reflects unverified controls?'
     });
@@ -362,7 +379,7 @@
         heading: b.brand + ' (' + b.legalName + ')',
         lines: [
           regLabel(b) + (b.fedRssd ? ' | Federal Reserve RSSD ID: ' + b.fedRssd : '') + ' | Domain: ' + b.domain + ' | Assets: ' + formatAssets(b),
-          'Overall Verified Score: ' + b.score + '/100 (Uncapped: ' + b.uncappedScore + '/100) | Passive Public Hygiene: ' + b.publicHygieneScore + '% | Data Coverage: ' + b.coveragePct + '%',
+          b.notScanned ? b.notScanned + ' (' + b.domain + '), so it has no score.' : 'Overall Verified Score: ' + b.score + '/100 (Uncapped: ' + b.uncappedScore + '/100) | Passive Public Hygiene: ' + b.publicHygieneScore + '% | Data Coverage: ' + b.coveragePct + '%',
           'Best Login Factor: ' + b.bestFactorLabel,
           'Strictest Enforceable Policy: ' + b.strictestEnforceablePolicy,
           b.capsApplied.length ? ('Caps Applied: ' + b.capsApplied.map(function (c) { return c.label + ' — ' + c.reason; }).join(' ')) : 'Caps Applied: None',
@@ -373,13 +390,13 @@
     DATA.areas.forEach(function (areaMeta) {
       var a = b.areas[areaMeta.id];
       blocks.push({
-        heading: areaMeta.name + ' (' + a.score + '/' + a.maxPoints + ')',
+        heading: areaMeta.name + ' (' + (a.score == null ? '—' : a.score) + '/' + a.maxPoints + ')',
         table: {
           head: ['Check', 'Pts', 'Tier', 'Observation / Citation'],
           rows: a.checks.map(function (c) {
             return [
               c.label,
-              c.points + '/' + c.maxPoints,
+              (b.notScanned ? '—' : c.points) + '/' + c.maxPoints,
               (TIER_LABELS[c.tier] || TIER_LABELS.unverified).text,
               c.summary + (c.quote ? ' | Quote: "' + c.quote + '"' : '') + (c.sourceUrl ? ' (' + c.sourceUrl + ')' : '')
             ];
@@ -421,7 +438,7 @@
         el('div', { className: 'note' }, [
           'Consumer domain: ',
           el('code', { text: b.domain }),
-          ' · Passive scan: ' + (b.scannedDate || '—')
+          (b.notScanned ? ' · Last tried: ' : ' · Passive scan: ') + (b.scannedDate || '—')
         ])
       ]),
       el('button', {
@@ -440,12 +457,12 @@
     var kpis = el('div', { className: 'detail-kpis' }, [
       el('div', { className: 'detail-kpi' }, [
         el('div', { className: 'k', text: 'Verified Score' }),
-        el('div', { className: 'v', text: b.score + ' / 100' }),
-        el('div', { className: 's', text: b.uncappedScore !== b.score ? ('Uncapped: ' + b.uncappedScore + '/100') : ('Coverage: ' + b.coveragePct + '% of rubric verified') })
+        el('div', { className: 'v', text: b.notScanned ? 'Not scanned' : b.score + ' / 100' }),
+        el('div', { className: 's', text: b.notScanned ? "We couldn't reach the address on record" : b.uncappedScore !== b.score ? ('Uncapped: ' + b.uncappedScore + '/100') : ('Coverage: ' + b.coveragePct + '% of rubric verified') })
       ]),
       el('div', { className: 'detail-kpi' }, [
         el('div', { className: 'k', text: 'Passive Public Hygiene' }),
-        el('div', { className: 'v', text: b.publicHygieneScore + '%' }),
+        el('div', { className: 'v', text: pctText(b.publicHygieneScore) }),
         el('div', { className: 's', text: 'Tier 1 DNS, TLS, headers, security.txt' })
       ]),
       el('div', { className: 'detail-kpi' }, [
@@ -456,7 +473,7 @@
       el('div', { className: 'detail-kpi' }, [
         el('div', { className: 'k', text: 'Strictest Enforceable Policy' }),
         el('div', { className: 'v' }, [el('span', { className: 'badge ' + enforceableBadgeClass(b.strictestEnforceableStatus), text: b.strictestEnforceablePolicy })]),
-        el('div', { className: 's', text: 'Weakest path an attacker can still target' })
+        el('div', { className: 's', text: b.strictestEnforceableStatus === 'unknown' ? 'Not verified yet' : 'Weakest path an attacker can still target' })
       ])
     ]);
     box.appendChild(kpis);
@@ -477,7 +494,7 @@
     var unverifiedChecks = [];
     DATA.areas.forEach(function (areaMeta) {
       b.areas[areaMeta.id].checks.forEach(function (c) {
-        if (c.status === 'unverified' && c.id.indexOf('web.') !== 0 && c.id !== 'login.wellKnownDiscovery' && c.id !== 'disclosure.securityTxt') unverifiedChecks.push(c);
+        if (c.status === 'unverified' && c.id.indexOf('web.') !== 0 && c.id.indexOf('email.') !== 0 && c.id !== 'login.wellKnownDiscovery' && c.id !== 'disclosure.securityTxt') unverifiedChecks.push(c);
       });
     });
     if (unverifiedChecks.length > 0) {
@@ -501,7 +518,7 @@
       det.appendChild(el('summary', null, [
         el('span', { text: areaMeta.name }),
         el('span', { className: 'note', text: areaMeta.standards.join(' · ') }),
-        el('span', { className: 'area-score', text: area.score + ' / ' + area.maxPoints })
+        el('span', { className: 'area-score', text: (area.score == null ? '—' : area.score) + ' / ' + area.maxPoints })
       ]));
       var bar = el('div', { className: 'area-bar' });
       var fill = el('div', { className: 'area-bar-fill' });
@@ -515,7 +532,7 @@
         var row = el('div', { className: 'check-row' });
         row.appendChild(el('div', { className: 'check-top' }, [
           el('strong', { text: c.label }),
-          el('span', { className: 'check-pts', text: c.points + ' / ' + c.maxPoints })
+          el('span', { className: 'check-pts', text: (b.notScanned ? '—' : c.points) + ' / ' + c.maxPoints })
         ]));
         row.appendChild(el('div', null, c.summary));
         var meta = el('div', { className: 'check-meta' }, [
@@ -652,10 +669,11 @@
           el('span', { className: 'subline', text: regShort(b) + (b.state ? ' · ' + b.state : '') + ' · ' + b.domain + ' · ' + formatAssets(b) })
         ]),
         el('td', { className: 'n' }, [
-          el('span', { className: 'score-pill ' + scoreClass(b.score, b.coveragePct), text: String(b.score) }),
+          el('span', { className: 'score-pill ' + (b.notScanned ? 'neutral' : scoreClass(b.score, b.coveragePct)), text: b.notScanned ? 'Not scanned' : String(b.score) }),
+          b.notScanned ? el('span', { className: 'subline', text: "couldn't reach the address on record" }) : null,
           actuallyCapped ? el('span', { className: 'subline', text: 'capped from ' + b.uncappedScore }) : null
         ]),
-        el('td', { className: 'n', text: b.publicHygieneScore + '%' }),
+        el('td', { className: 'n', text: pctText(b.publicHygieneScore) }),
         el('td', null, [
           el('span', { className: 'badge ' + factorBadgeClass(b.bestFactor), text: b.bestFactorShort })
         ]),
@@ -663,7 +681,7 @@
           el('span', { className: 'badge ' + enforceableBadgeClass(b.strictestEnforceableStatus), text: b.strictestEnforceablePolicy }),
           actuallyCapped && b.capLabel ? el('span', { className: 'badge bad', text: b.capLabel }) : null
         ]),
-        el('td', { className: 'n', text: b.coveragePct + '%' }),
+        el('td', { className: 'n', text: pctText(b.coveragePct) }),
         el('td', null, [
           el('button', {
             type: 'button',

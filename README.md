@@ -26,7 +26,7 @@ This index scores **all active FDIC-insured U.S. banks and NCUA-insured U.S. cre
 
 **Weakest-link caps:**
 - A bank offering passkeys or hardware security keys that cannot fully disable weak SMS/email/voice fallback is capped at **15/30** on Login and **75/100** overall.
-- A bank with only SMS/voice/email OTP (or no documented MFA) is capped at **70/100** overall.
+- A bank with only SMS/voice/email OTP is capped at **70/100** overall. When the login method is unknown, no cap applies.
 
 **Scope caveat:** This index measures observable customer-facing account-takeover protections and public technical hygiene—not a bank's internal security operations, fraud reimbursement outcomes, or financial safety and soundness.
 
@@ -38,6 +38,8 @@ This index scores **all active FDIC-insured U.S. banks and NCUA-insured U.S. cre
 
 Unknown controls stay `null` (**Unverified**) rather than guessed, and each bank displays its verified **Coverage %** alongside its score and pure **Public Hygiene %**.
 
+When nothing answers at the web address in the FDIC or NCUA record, the institution shows as **not scanned**, with no score (`notScanned` and `score: null` in the data), and is left out of averages and percentages.
+
 ## Local Development
 
 Zero npm dependencies. Requires Node 22+.
@@ -45,6 +47,7 @@ Zero npm dependencies. Requires Node 22+.
 ```sh
 npm run fetch       # Fetch FDIC + NCUA rosters & open feeds -> data/roster.json, data/feeds.json
 npm run scan        # Run strictly passive public checks -> data/passive-scans.json
+node tools/passive-scan.js --domains a.com,b.com   # Scan just these, keeping every other saved scan
 npm run build-data  # Validate citations and compute scores -> data/index.json
 npm run audit       # Run automated pipeline & cross-source quality audit
 npm run check       # Syntax-check all Node & client JS files

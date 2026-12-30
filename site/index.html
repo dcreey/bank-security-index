@@ -85,7 +85,7 @@
             <option value="phishing-resistant">Passkeys / Security Key (FIDO2)</option>
             <option value="app-or-token">Authenticator App / Push / Token</option>
             <option value="sms-voice-email">SMS / Voice / Email OTP only</option>
-            <option value="none-documented">None documented yet</option>
+            <option value="none-documented">Unknown</option>
           </select>
         </label>
         <label>
@@ -170,8 +170,9 @@
         <p><strong>Why caps matter:</strong> An account is only as strong as its weakest path in. Offering passkeys or hardware keys provides far less takeover protection if an attacker can still downgrade to SMS codes or guessable recovery questions.</p>
         <ul class="plain">
           <li><strong>Weak-fallback cap (max 75/100 total, 15/30 login):</strong> Applied when an institution offers passkeys or hardware security keys, but verified evidence confirms weak SMS, voice, or email fallbacks cannot be completely disabled.</li>
-          <li><strong>No strong MFA cap (max 70/100 total):</strong> Applied when an institution only documents SMS, voice, or email OTP (or no MFA at all), regardless of strong email or TLS hygiene.</li>
+          <li><strong>No strong MFA cap (max 70/100 total):</strong> Applied when an institution only documents SMS, voice, or email OTP, regardless of strong email or TLS hygiene. When we don’t know how an institution protects logins, no cap applies and we say so.</li>
           <li><strong>Unknowns stay unverified:</strong> When we have not yet verified a behind-the-login control (such as disabling SMS fallback or configuring transfer lockdowns), it is recorded as <code>Unverified</code> (0 points awarded, reflected transparently in <strong>Coverage %</strong>) rather than guessed.</li>
+          <li><strong>Not scanned:</strong> When nothing answers at the web address in the FDIC or NCUA record, the institution is listed as not scanned, with no score, and is left out of averages and percentages.</li>
         </ul>
       </div>
 

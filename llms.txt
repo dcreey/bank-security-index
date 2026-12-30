@@ -21,6 +21,7 @@ Every view (the full leaderboard and each individual bank report) has a "Copy fo
 
 - This index measures observable customer-facing account-takeover protections and public technical hygiene—not a bank's internal security operations, fraud reimbursement outcomes, or financial safety and soundness.
 - Unknown behind-the-login policies (such as whether SMS fallback can be disabled or transfer lockdowns configured) are left blank (`null`) rather than guessed. A bank's total score reflects verified protections; its coverage percentage shows how much of the rubric has verified evidence.
+- An institution with `notScanned` set (and `score: null`) is one whose web address on record couldn't be reached. That isn't a low score.
 - Not financial, legal, or security consulting advice. Banks and account holders can submit documented corrections or verified reports via GitHub issues.
 
 ## The lab
