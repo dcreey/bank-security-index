@@ -17,6 +17,7 @@ markupsafe==3.0.4
 mdurl==0.1.2
 mlx==0.33.0
 mlx-lm==0.32.2
+mlx-metal==0.33.0 ; sys_platform == "darwin"
 numpy==2.6.0
 packaging==26.4
 protobuf==7.37.1
