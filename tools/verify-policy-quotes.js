@@ -1,23 +1,5 @@
 #!/usr/bin/env node
-// Stage 4: Deterministic verbatim verifier & review gate for local LLM policy extractions.
-// Reads gitignored cache/policy-candidates.jsonl and verifies EVERY proposed claim against
-// gitignored cache/policy-corpus.sqlite:
-//   1. Exact contiguous verbatim substring check (normalized whitespace only) against the exact cached page
-//      matching content_sha256 — rejects 100% of hallucinated, paraphrased, or stitched quotes.
-//   2. Fair-use length cap (20 <= len <= 300 chars) so no bulk copyrighted text ever enters git.
-//   3. Strict scope === "retail" gate (rejects business-only and generic-education pages).
-//   4. Deterministic per-claim keyword & sanity rules.
-//   5. Review split:
-//      - High-sensitivity / cap-affecting claims (canDisableSmsFallback, noWeakKbaRecovery, transferLockdown,
-//        cardFreezeAndSessionRevoke, or medium confidence) -> cache/policy-review-queue.json for human review.
-//      - High-confidence verbatim-verified retail claims (passkeysSupported, hardwareKeySupported,
-//        authenticatorAppSupported, supportsMultipleStrongKeys, securityAlerts, oauthOpenBanking,
-//        appRevocationPortal) -> optionally auto-merged into data/policies.json with --apply
-//        (never overwriting manually curated claims).
-//
-// Usage:
-//   node tools/verify-policy-quotes.js           # dry-run verification report + write review queue
-//   node tools/verify-policy-quotes.js --apply   # also merge auto-accepted claims into data/policies.json
+// Stage 4: Verbatim substring & policy verifier for cache/policy-candidates.jsonl -> cache/policy-review-queue.json (optional --apply to data/policies.json; standalone for extract-smoke.py).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -72,16 +54,28 @@ const RESTRICTED_EXCEPTION_RE = /\b(?:who can['’]?t receive an? otp|unable to 
 const NON_FIDO_TOKEN_RE = /\b(?:hard token|soft token|rsa securid|symantec vip token|digipass|one[- ]time (?:password|passcode) token)\b/i;
 const ALERT_ADVISORY_RE = /\b(?:security alerts? (?:and|&) fraudulent|fraud(?:ulent)? (?:and|&) questionable emails|scam alerts? (?:page|section)|fraud alert.{0,40}credit (?:bureau|file|report)|hawk alert|victim impact|placed (?:in|on) your credit (?:file|report))\b/i;
 
-function normalizeWs(s) {
+function cleanEntities(s) {
   return String(s || '')
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201C\u201D]/g, '"')
     .replace(/&bull;|&#8226;/gi, '•')
     .replace(/&gt;/gi, '>')
-    .replace(/&lt;/gi, '<')
+    .replace(/&lt;/gi, '<');
+}
+
+function normalizeWs(s) {
+  return cleanEntities(s)
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
     .replace(/\u00A0/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function reviewReason(field, prop, isRestrictedException, isNonFidoHardwareToken) {
+  if (isNonFidoHardwareToken) return 'non-fido-otp-token';
+  if (isRestrictedException) return 'restricted-or-exception-only';
+  if (REVIEW_ONLY_CLAIMS.has(field)) return 'cap-or-high-sensitivity';
+  if (prop.value === false) return 'negative-claim';
+  return 'non-high-confidence';
 }
 
 function main() {
@@ -143,7 +137,7 @@ function main() {
       }
       if (!prop || typeof prop.value !== 'boolean' || typeof prop.quote !== 'string') continue;
 
-      const quote = prop.quote.replace(/&bull;|&#8226;/gi, '•').replace(/&gt;/gi, '>').replace(/&lt;/gi, '<').replace(/\s+/g, ' ').trim();
+      const quote = cleanEntities(prop.quote).replace(/\s+/g, ' ').trim();
       if (quote.length < 35 || quote.length > 300 || (quote.endsWith('?') && quote.length < 70)) {
         stats.rejectedLength++;
         continue;
@@ -206,7 +200,7 @@ function main() {
           brand: rec.brand,
           field,
           confidence: prop.confidence || 'unknown',
-          reason: isNonFidoHardwareToken ? 'non-fido-otp-token' : (isRestrictedException ? 'restricted-or-exception-only' : (REVIEW_ONLY_CLAIMS.has(field) ? 'cap-or-high-sensitivity' : (prop.value === false ? 'negative-claim' : 'non-high-confidence'))),
+          reason: reviewReason(field, prop, isRestrictedException, isNonFidoHardwareToken),
           claim: claimObj
         });
       } else {

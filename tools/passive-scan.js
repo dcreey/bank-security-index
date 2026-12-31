@@ -1,13 +1,5 @@
 #!/usr/bin/env node
-// Strictly passive public technical scanner for ALL U.S. banks in data/roster.json (~4,100 active FDIC institutions).
-// Deduplicates by unique (domain, emailDomain) pair so shared domains are scanned once.
-// Inspects ONLY:
-// - Public DNS on the registrable emailDomain (SPF, DMARC, BIMI, MTA-STS, CAA, DNSSEC AD flag)
-// - Passive port-443 TLS handshake via Node 24 OpenSSL 3.5 (TLS protocol, cipher, post-quantum X25519MLKEM768, exact TLS cert errors)
-// - Multi-hop passive HTTP -> HTTPS redirect (up to 4 hops) and public homepage security headers
-// - Standard RFC /.well-known/ files (RFC 9116 security.txt, W3C change-password redirect, passkey-endpoints)
-// Includes an automatic low-concurrency 2nd-pass retry for transient timeouts.
-// NEVER probes login forms, credentials, or private portals. Zero npm dependencies (Node 22+).
+// Strictly passive public DNS/TLS/HTTP/.well-known scanner for all roster domains; writes data/passive-scans.json.
 'use strict';
 const dns = require('dns').promises;
 const fs = require('fs');
@@ -23,6 +15,7 @@ const {
   isValidChangePasswordRedirect
 } = require('../lib/parsers');
 const { writeLinePerEntryJson } = require('./json-format');
+const { runPool } = require('./policy-corpus');
 
 const ROOT = path.join(__dirname, '..');
 const ROSTER_PATH = path.join(ROOT, 'data/roster.json');
@@ -49,27 +42,23 @@ function withDohSlot(fn) {
   });
 }
 
-async function resolveTxtSafe(host, timeoutMs = 4500) {
+async function withTimeout(promise, timeoutMs, fallback) {
+  let timer;
   try {
-    const rows = await Promise.race([
-      dns.resolveTxt(host),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('dns timeout')), timeoutMs))
+    return await Promise.race([
+      promise,
+      new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('dns timeout')), timeoutMs); })
     ]);
-    return rows.map((parts) => parts.join(''));
   } catch {
-    return [];
+    return fallback;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-async function resolveCaaSafe(host, timeoutMs = 4500) {
-  try {
-    return await Promise.race([
-      dns.resolveCaa(host),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('dns timeout')), timeoutMs))
-    ]);
-  } catch {
-    return [];
-  }
+async function resolveTxtSafe(host, timeoutMs = 4500) {
+  const rows = await withTimeout(dns.resolveTxt(host), timeoutMs, null);
+  return rows ? rows.map((parts) => parts.join('')) : [];
 }
 
 async function checkDnssec(domain, timeoutMs = 5000) {
@@ -112,11 +101,7 @@ async function fetchQuiet(url, opts = {}) {
   }
 }
 
-/** Follows up to 4 passive HTTP hops starting from http://<domain>/ to detect multi-hop HTTP -> HTTPS redirects accurately.
- *  Returns { status, redirectsToHttps: true | false | null, finalUrl }.
- *  - true: redirect chain cleanly transitions to https://
- *  - false: server answered 2xx over unencrypted HTTP without redirecting to HTTPS
- *  - null: WAF block (403/429), 5xx, 404, or network timeout (unverified, not penalized as unencrypted HTTP) */
+// Follows up to 4 HTTP hops: true = redirects to HTTPS, false = serves 2xx HTTP, null = WAF/error/timeout (unverified).
 async function checkHttpRedirect(domain, timeoutMs = 5500) {
   let url = `http://${domain}/`;
   let firstStatus = null;
@@ -226,7 +211,7 @@ async function scanTarget(target, scannedDate, opts = {}) {
     resolveTxtSafe(`_dmarc.${emailDomain}`, dnsTimeout),
     resolveTxtSafe(`default._bimi.${emailDomain}`, dnsTimeout),
     resolveTxtSafe(`_mta-sts.${emailDomain}`, dnsTimeout),
-    resolveCaaSafe(emailDomain, dnsTimeout),
+    withTimeout(dns.resolveCaa(emailDomain), dnsTimeout, []),
     checkDnssec(emailDomain, dnsTimeout + 500)
   ]);
 
@@ -408,45 +393,33 @@ async function main() {
   }
 
   const todo = allTargets.filter((t) => (onlyDomains ? onlyDomains.has(t.domain) : !results[t.domain]));
-  console.log(`Running strictly passive public scans for ${todo.length} unique domains (${roster.banks.length} FDIC banks, concurrency=${CONCURRENCY})...`);
+  console.log(`Running strictly passive public scans for ${todo.length} unique domains (${roster.banks.length} institutions, concurrency=${CONCURRENCY})...`);
 
   const startMs = Date.now();
   let doneCount = Object.keys(results).length;
   const total = allTargets.length;
   fs.mkdirSync(path.dirname(CHECKPOINT_PATH), { recursive: true });
 
-  let idx = 0;
-  const workers = Array.from({ length: Math.min(CONCURRENCY, todo.length || 1) }, async () => {
-    while (idx < todo.length) {
-      const target = todo[idx++];
-      results[target.domain] = await scanTarget(target, scannedDate);
-      doneCount++;
-      if (doneCount % 250 === 0 || doneCount === total) {
-        const secs = Math.round((Date.now() - startMs) / 1000);
-        const rate = secs > 0 ? Math.round((doneCount / secs) * 10) / 10 : doneCount;
-        console.log(`  Scanned ${doneCount} / ${total} domains (${secs}s, ~${rate} domains/s)`);
-        fs.writeFileSync(CHECKPOINT_PATH, JSON.stringify({ scannedDate, domains: results }));
-      }
+  await runPool(todo, CONCURRENCY, async (target) => {
+    results[target.domain] = await scanTarget(target, scannedDate);
+    doneCount++;
+    if (doneCount % 250 === 0 || doneCount === total) {
+      const secs = Math.round((Date.now() - startMs) / 1000);
+      const rate = secs > 0 ? Math.round((doneCount / secs) * 10) / 10 : doneCount;
+      console.log(`  Scanned ${doneCount} / ${total} domains (${secs}s, ~${rate} domains/s)`);
+      fs.writeFileSync(CHECKPOINT_PATH, JSON.stringify({ scannedDate, domains: results }));
     }
   });
-  await Promise.all(workers);
 
-  // Automatic 2nd-pass retry for transient timeouts at lower concurrency and longer timeouts
+  // 2nd-pass retry for transient timeouts at lower concurrency and longer timeouts
   const retryTargets = (onlyDomains ? todo : allTargets).filter((t) => needsRetry(results[t.domain]));
   if (retryTargets.length > 0 && retryTargets.length <= 500) {
     console.log(`Retrying ${retryTargets.length} domains with transient timeouts (concurrency=12, timeout=8.5s)...`);
-    let rIdx = 0;
-    const retryWorkers = Array.from({ length: Math.min(12, retryTargets.length) }, async () => {
-      while (rIdx < retryTargets.length) {
-        const target = retryTargets[rIdx++];
-        const retried = await scanTarget(target, scannedDate, { dnsTimeout: 7500, httpTimeout: 8500, tlsTimeout: 8500 });
-        const prev = results[target.domain];
-        // Keep whichever pass observed more concrete signal
-        const scoreObs = (r) => (r.web.tls.protocol ? 4 : 0) + (r.web.httpsStatus ? 2 : 0) + (r.dns.dnssec.validated !== null ? 1 : 0) + (r.dns.spf.present ? 1 : 0);
-        if (scoreObs(retried) >= scoreObs(prev)) results[target.domain] = retried;
-      }
+    const scoreObs = (r) => (r.web.tls.protocol ? 4 : 0) + (r.web.httpsStatus ? 2 : 0) + (r.dns.dnssec.validated !== null ? 1 : 0) + (r.dns.spf.present ? 1 : 0);
+    await runPool(retryTargets, 12, async (target) => {
+      const retried = await scanTarget(target, scannedDate, { dnsTimeout: 7500, httpTimeout: 8500, tlsTimeout: 8500 });
+      if (scoreObs(retried) >= scoreObs(results[target.domain])) results[target.domain] = retried;
     });
-    await Promise.all(retryWorkers);
   }
 
   const out = {

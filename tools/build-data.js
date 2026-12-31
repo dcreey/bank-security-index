@@ -1,11 +1,5 @@
 #!/usr/bin/env node
-// Deterministic build pipeline for ALL active FDIC-insured U.S. banks AND NCUA-insured U.S. credit unions (~7,900+).
-// Merges data/roster.json, data/feeds.json, data/passive-scans.json, and data/policies.json,
-// validates strict Tier 2/3 policy citations, runs lib/scoring.js, and writes:
-//   - data/index.json: compact summary table + national stats + rubric metadata (fast initial load)
-//   - 64 deterministic detail shards (00.json .. 63.json, keyed by numeric FDIC CERT or NCUA charter % 64)
-//     holding full 6-area evidence checks, raw DNS/TLS observations, verbatim quotes, and gap summaries.
-// Never uses AI to score or fill in missing policies. Zero npm dependencies (Node 22+).
+// Deterministic build pipeline: merges roster/feeds/passive-scans/policies into data/index.json + 64 detail shards.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -29,7 +23,7 @@ function shardId(item) {
 }
 
 function sizeTierOf(assetsBillions) {
-  if (assetsBillions == null) return 'community';
+  if (assetsBillions == null || !Number.isFinite(assetsBillions)) return null;
   if (assetsBillions >= 100) return 'mega';
   if (assetsBillions >= 10) return 'large';
   if (assetsBillions >= 1) return 'midsize';
@@ -169,18 +163,84 @@ function toSummary(full) {
   };
 }
 
+function readJson(rel) {
+  return JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+}
+
+function computeStats(summaries, roster, policies) {
+  const stats = {
+    bankCount: summaries.length, scannedCount: 0, notScannedCount: 0,
+    fdicBankCount: 0, ncuaCreditUnionCount: 0, totalActiveFdic: 0, totalActiveNcua: 0, uniqueDomains: 0,
+    retailCount: 0, onlineCount: 0, megaCount: 0, largeCount: 0, midsizeCount: 0, communityCount: 0,
+    phishingResistantCount: 0, hardwareKeyCount: 0, knownLoginCount: 0, appOrTokenCount: 0, smsOnlyCount: 0,
+    strongEnforceableCount: 0, phishingResistantNoWeakFallbackCount: 0, weakFallbackConfirmedCount: 0,
+    citedPolicyInstitutionsCount: 0, citedPolicyDomainsCount: 0,
+    dmarcRejectCount: 0, tls13Count: 0, postQuantumTlsCount: 0, validSecurityTxtCount: 0,
+    avgScore: 0, medianScore: 0, avgPublicHygiene: 0, avgCoveragePct: 0
+  };
+  let scoreSum = 0, hygieneSum = 0, coverageSum = 0;
+  const scannedScores = [];
+  const domains = new Set();
+  const stateCounts = {};
+  for (const b of summaries) {
+    domains.add(b.domain);
+    if (b.state) stateCounts[b.state] = (stateCounts[b.state] || 0) + 1;
+    if (b.institutionType === 'bank') stats.fdicBankCount++;
+    else if (b.institutionType === 'credit-union') stats.ncuaCreditUnionCount++;
+    if (b.type === 'retail') stats.retailCount++;
+    else if (b.type === 'online') stats.onlineCount++;
+    const tierKey = b.sizeTier && `${b.sizeTier}Count`;
+    if (tierKey && Object.prototype.hasOwnProperty.call(stats, tierKey)) stats[tierKey]++;
+    if (b.bestFactor !== 'none-documented') stats.knownLoginCount++;
+    if (b.bestFactor === 'phishing-resistant') stats.phishingResistantCount++;
+    else if (b.bestFactor === 'app-or-token') stats.appOrTokenCount++;
+    else if (b.bestFactor === 'sms-voice-email') stats.smsOnlyCount++;
+    if (b.hardwareKey) stats.hardwareKeyCount++;
+    if (b.strictestEnforceableStatus === 'strong') {
+      stats.strongEnforceableCount++;
+      if (b.bestFactor === 'phishing-resistant') stats.phishingResistantNoWeakFallbackCount++;
+    }
+    if (b.caps.includes('weak-fallback-cap')) stats.weakFallbackConfirmedCount++;
+    if (b.hasCitedPolicy) stats.citedPolicyInstitutionsCount++;
+    if (b.dmarcReject) stats.dmarcRejectCount++;
+    if (b.tls13) stats.tls13Count++;
+    if (b.postQuantum) stats.postQuantumTlsCount++;
+    if (b.validSecTxt) stats.validSecurityTxtCount++;
+    if (!b.notScanned) {
+      stats.scannedCount++;
+      scoreSum += b.score;
+      hygieneSum += b.publicHygieneScore;
+      coverageSum += b.coveragePct;
+      scannedScores.push(b.score);
+    }
+  }
+  scannedScores.sort((a, b) => a - b);
+  const mid = scannedScores.length >> 1;
+  const n = stats.scannedCount;
+  stats.notScannedCount = summaries.length - n;
+  stats.totalActiveFdic = roster.totalActiveFdic || stats.fdicBankCount;
+  stats.totalActiveNcua = roster.totalActiveNcua || stats.ncuaCreditUnionCount;
+  stats.uniqueDomains = roster.uniqueDomains || domains.size;
+  stats.citedPolicyDomainsCount = Object.values(policies.byDomain || {}).filter((e) => Object.values(e.claims || {}).some((c) => c && c.value != null)).length;
+  stats.avgScore = n ? Math.round(scoreSum / n) : 0;
+  stats.medianScore = !n ? 0 : n % 2 ? scannedScores[mid] : (scannedScores[mid - 1] + scannedScores[mid]) / 2;
+  stats.avgPublicHygiene = n ? Math.round(hygieneSum / n) : 0;
+  stats.avgCoveragePct = n ? Math.round(coverageSum / n) : 0;
+  return { stateCounts, stats };
+}
+
 function buildAll() {
-  const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/roster.json'), 'utf8'));
-  const feeds = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/feeds.json'), 'utf8'));
-  const scans = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/passive-scans.json'), 'utf8'));
-  const policies = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/policies.json'), 'utf8'));
+  const roster = readJson('data/roster.json');
+  const feeds = readJson('data/feeds.json');
+  const scans = readJson('data/passive-scans.json');
+  const policies = readJson('data/policies.json');
 
   const policyErrors = validatePolicies(policies);
   if (policyErrors.length) {
     throw new Error('Policy citation validation failed:\n  ' + policyErrors.join('\n  '));
   }
 
-  const overrides = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/overrides.json'), 'utf8')).overrides;
+  const overrides = readJson('data/overrides.json').overrides;
   const overrideErrors = validateOverrideNames(overrides, feeds.banks);
   if (overrideErrors.length) {
     throw new Error('Override name check failed:\n  ' + overrideErrors.join('\n  '));
@@ -214,54 +274,7 @@ function buildAll() {
   fullBanks.sort(Login.compare);
 
   const summaries = fullBanks.map(toSummary);
-
-  const stateCounts = {};
-  for (const b of summaries) {
-    if (b.state) stateCounts[b.state] = (stateCounts[b.state] || 0) + 1;
-  }
-
-  const count = summaries.length;
-  const scanned = summaries.filter((b) => !b.notScanned);
-  const mean = (field) => (scanned.length ? Math.round(scanned.reduce((s, b) => s + b[field], 0) / scanned.length) : 0);
-  const scoresAsc = scanned.map((b) => b.score).sort((a, b) => a - b);
-  const mid = scoresAsc.length >> 1;
-  const medianScore = !scoresAsc.length ? 0 : scoresAsc.length % 2 ? scoresAsc[mid] : (scoresAsc[mid - 1] + scoresAsc[mid]) / 2;
-  const fdicCount = summaries.filter((b) => b.institutionType === 'bank').length;
-  const ncuaCount = summaries.filter((b) => b.institutionType === 'credit-union').length;
-  const stats = {
-    bankCount: count,
-    scannedCount: scanned.length,
-    notScannedCount: count - scanned.length,
-    fdicBankCount: fdicCount,
-    ncuaCreditUnionCount: ncuaCount,
-    totalActiveFdic: roster.totalActiveFdic || fdicCount,
-    totalActiveNcua: roster.totalActiveNcua || ncuaCount,
-    uniqueDomains: roster.uniqueDomains || new Set(summaries.map((b) => b.domain)).size,
-    retailCount: summaries.filter((b) => b.type === 'retail').length,
-    onlineCount: summaries.filter((b) => b.type === 'online').length,
-    megaCount: summaries.filter((b) => b.sizeTier === 'mega').length,
-    largeCount: summaries.filter((b) => b.sizeTier === 'large').length,
-    midsizeCount: summaries.filter((b) => b.sizeTier === 'midsize').length,
-    communityCount: summaries.filter((b) => b.sizeTier === 'community').length,
-    phishingResistantCount: summaries.filter((b) => b.bestFactor === 'phishing-resistant').length,
-    hardwareKeyCount: summaries.filter((b) => b.hardwareKey).length,
-    knownLoginCount: summaries.filter((b) => b.bestFactor !== 'none-documented').length,
-    appOrTokenCount: summaries.filter((b) => b.bestFactor === 'app-or-token').length,
-    smsOnlyCount: summaries.filter((b) => b.bestFactor === 'sms-voice-email').length,
-    strongEnforceableCount: summaries.filter((b) => b.strictestEnforceableStatus === 'strong').length,
-    phishingResistantNoWeakFallbackCount: summaries.filter((b) => b.bestFactor === 'phishing-resistant' && b.strictestEnforceableStatus === 'strong').length,
-    weakFallbackConfirmedCount: summaries.filter((b) => b.caps.includes('weak-fallback-cap')).length,
-    citedPolicyInstitutionsCount: summaries.filter((b) => b.hasCitedPolicy).length,
-    citedPolicyDomainsCount: Object.values(policies.byDomain || {}).filter((e) => Object.values(e.claims || {}).some((c) => c && c.value != null)).length,
-    dmarcRejectCount: summaries.filter((b) => b.dmarcReject).length,
-    tls13Count: summaries.filter((b) => b.tls13).length,
-    postQuantumTlsCount: summaries.filter((b) => b.postQuantum).length,
-    validSecurityTxtCount: summaries.filter((b) => b.validSecTxt).length,
-    avgScore: mean('score'),
-    medianScore,
-    avgPublicHygiene: mean('publicHygieneScore'),
-    avgCoveragePct: mean('coveragePct')
-  };
+  const { stats, stateCounts } = computeStats(summaries, roster, policies);
 
   const shards = {};
   for (let i = 0; i < SHARD_COUNT; i++) shards[String(i).padStart(2, '0')] = {};

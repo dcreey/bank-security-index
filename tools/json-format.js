@@ -1,6 +1,4 @@
-// Writes large JSON objects with 1 entry per line for top-level arrays/maps ('banks', 'domains', 'states'),
-// keeping files compact (no multi-line indentation bloat) while avoiding giant single-line blobs that slow down
-// git diffs and line-oriented scanners like gitleaks.
+// Serializes large JSON objects 1 entry per line for compact git diffs and line-based scanners.
 'use strict';
 const fs = require('fs');
 

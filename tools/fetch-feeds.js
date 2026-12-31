@@ -1,22 +1,12 @@
 #!/usr/bin/env node
-// Fetches ALL active FDIC-insured U.S. banks (FDIC BankFind Suite API) AND ALL active federally insured U.S. credit
-// unions (NCUA Quarterly Call Report ZIP), merges curated consumer-domain overrides (data/overrides.json), and
-// matches license-clean open security datasets:
-// - FDIC BankFind Suite API (Public Domain — U.S. Government)
-// - NCUA 5300 Call Report Quarterly Data (Public Domain — U.S. Government)
-// - 2FA Directory v4 (CC-BY-4.0 — https://2fa.directory)
-// - Passkeys Directory / 2FA Directory Passkeys API (CC-BY-4.0 — https://passkeys.2fa.directory)
-// - Dashlane Passkeys Resources (MIT — https://github.com/Dashlane/passkeys-resources)
-// - disclose.io DIODB (CC0-1.0 — https://disclose.io)
-// - bounty-targets-data (MIT — https://github.com/arkadiyt/bounty-targets-data)
-// - Chromium HSTS Preload List (BSD-3-Clause — https://hstspreload.org)
-// Writes data/roster.json and data/feeds.json. Zero npm dependencies (Node 22+).
+// Fetches active FDIC banks, NCUA credit unions, and open security feeds into data/roster.json and data/feeds.json.
 'use strict';
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { parseChromiumHstsPreload } = require('../lib/parsers');
 const { writeLinePerEntryJson } = require('./json-format');
+const { registrableDomain } = require('./policy-corpus');
 
 const ROOT = path.join(__dirname, '..');
 const OVERRIDES_PATH = path.join(ROOT, 'data/overrides.json');
@@ -76,16 +66,11 @@ const SOURCES = {
 
 const UA = 'UsefulAILab-BankSecurityIndex/1.0 (+https://bank-security.usefulailab.org)';
 
-async function fetchJson(url) {
-  const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
+async function fetchUrl(url, kind = 'json') {
+  const headers = kind === 'json' ? { 'User-Agent': UA, Accept: 'application/json' } : { 'User-Agent': UA };
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(kind === 'json' ? 30000 : 35000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  return res.json();
-}
-
-async function fetchText(url) {
-  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(35000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  return res.text();
+  return kind === 'json' ? res.json() : res.text();
 }
 
 const SHARED_THIRD_PARTY_HOSTS = new Set([
@@ -130,21 +115,18 @@ function cleanDomain(raw, opts = {}) {
   return s;
 }
 
-const MULTI_PART_TLDS = new Set(['com.pr', 'co.uk', 'org.uk', 'com.mx', 'com.br', 'com.au', 'co.jp', 'us.com']);
+function toFiniteNumber(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'string' && v.trim() === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
 
-function registrableDomain(host) {
-  const parts = host.split('.');
-  if (parts.length <= 2) return host;
-  // Handle U.S. state-level public suffixes (e.g. *.k12.la.us, *.state.tx.us, *.<st>.us)
-  if (parts[parts.length - 1] === 'us' && parts[parts.length - 2].length === 2) {
-    if (parts.length >= 4 && (parts[parts.length - 3] === 'k12' || parts[parts.length - 3] === 'state' || parts[parts.length - 3] === 'lib' || parts[parts.length - 3] === 'cc')) {
-      return parts.slice(-4).join('.');
-    }
-    return parts.slice(-3).join('.');
+function firstHit(map, keys) {
+  for (const k of keys) {
+    if (map.has(k)) return map.get(k);
   }
-  const last2 = parts.slice(-2).join('.');
-  if (MULTI_PART_TLDS.has(last2) && parts.length >= 3) return parts.slice(-3).join('.');
-  return last2;
+  return null;
 }
 
 function extractHost(urlStr) {
@@ -216,7 +198,7 @@ async function fetchAllActiveFdic() {
   const fields = 'CERT,FED_RSSD,NAME,CITY,STALP,ASSET,DEP,WEBADDR,BKCLASS,REGAGNT,ACTIVE,OFFDOM,REPDTE';
   for (let offset = 0; ; offset += 1000) {
     const url = `https://api.fdic.gov/banks/institutions?filters=ACTIVE%3A1&fields=${fields}&sort_by=ASSET&sort_order=DESC&limit=1000&offset=${offset}`;
-    const data = await fetchJson(url);
+    const data = await fetchUrl(url, 'json');
     if (!indexTimestamp && data.meta && data.meta.index) indexTimestamp = data.meta.index.createTimestamp;
     if (!data.data || !data.data.length) break;
     for (const item of data.data) rows.push(item.data);
@@ -227,7 +209,7 @@ async function fetchAllActiveFdic() {
 
 async function fetchAllActiveNcua() {
   // Discover latest quarterly Call Report ZIP URL directly from NCUA's quarterly-data page
-  const pageHtml = await fetchText(SOURCES.ncua.url);
+  const pageHtml = await fetchUrl(SOURCES.ncua.url, 'text');
   const matches = [...pageHtml.matchAll(/href="(\/files\/publications\/analysis\/call-report-data-(\d{4}-\d{2})\.zip)"/gi)];
   matches.sort((a, b) => b[2].localeCompare(a[2]));
   const latestRel = matches.length ? matches[0][1] : '/files/publications/analysis/call-report-data-2026-09.zip';
@@ -251,8 +233,8 @@ async function fetchAllActiveNcua() {
   const fs220s = parseCsv(readZipFile('FS220S.txt'));
 
   const webByCu = new Map(fs220d.map((r) => [r.CU_NUMBER, r.ACCT_891 || '']));
-  const assetByCu = new Map(fs220.map((r) => [r.CU_NUMBER, Number(r.ACCT_010 || 0)]));
-  const depByCu = new Map(fs220.map((r) => [r.CU_NUMBER, Number(r.ACCT_018 || 0)]));
+  const assetByCu = new Map(fs220.map((r) => [r.CU_NUMBER, toFiniteNumber(r.ACCT_010)]));
+  const depByCu = new Map(fs220.map((r) => [r.CU_NUMBER, toFiniteNumber(r.ACCT_018)]));
   const virtualByCu = new Map(fs220s.map((r) => [r.CU_NUMBER, String(r.ACCT_PL0001 || '').trim() === '1' || /^true$/i.test(String(r.ACCT_PL0001 || '').trim())]));
 
   const rows = foicu.map((r) => ({
@@ -261,8 +243,8 @@ async function fetchAllActiveNcua() {
     legalName: String(r.CU_NAME || '').trim(),
     city: String(r.CITY || '').trim() || null,
     state: String(r.STATE || '').trim().toUpperCase() || null,
-    assetsDollars: assetByCu.get(r.CU_NUMBER) || 0,
-    depositsDollars: depByCu.get(r.CU_NUMBER) || 0,
+    assetsDollars: assetByCu.has(r.CU_NUMBER) ? assetByCu.get(r.CU_NUMBER) : null,
+    depositsDollars: depByCu.has(r.CU_NUMBER) ? depByCu.get(r.CU_NUMBER) : null,
     webaddr: (webByCu.get(r.CU_NUMBER) || '').trim(),
     virtualOnly: Boolean(virtualByCu.get(r.CU_NUMBER)),
     cycleDate: r.CYCLE_DATE || null
@@ -397,13 +379,13 @@ async function main() {
   const [fdicRes, ncuaRes, twofaRes, passkeysRes, dashlaneRes, discloseRes, h1Res, bcRes, hstsPreloadText] = await Promise.all([
     fetchAllActiveFdic(),
     fetchAllActiveNcua(),
-    fetchJson(SOURCES.twofaDirectory.feedUrl),
-    fetchJson(SOURCES.passkeysDirectory.feedUrl),
-    fetchJson(SOURCES.dashlanePasskeys.feedUrl),
-    fetchJson(SOURCES.discloseIo.feedUrl),
-    fetchJson(SOURCES.bountyTargets.hackeroneUrl),
-    fetchJson(SOURCES.bountyTargets.bugcrowdUrl),
-    fetchText(SOURCES.hstsPreload.feedUrl)
+    fetchUrl(SOURCES.twofaDirectory.feedUrl),
+    fetchUrl(SOURCES.passkeysDirectory.feedUrl),
+    fetchUrl(SOURCES.dashlanePasskeys.feedUrl),
+    fetchUrl(SOURCES.discloseIo.feedUrl),
+    fetchUrl(SOURCES.bountyTargets.hackeroneUrl),
+    fetchUrl(SOURCES.bountyTargets.bugcrowdUrl),
+    fetchUrl(SOURCES.hstsPreload.feedUrl, 'text')
   ]);
 
   const dashlaneSet = new Set((Array.isArray(dashlaneRes) ? dashlaneRes : []).map((d) => String(d).toLowerCase()));
@@ -429,14 +411,8 @@ async function main() {
     const twofa = matchTwofa(twofaRes, authDoms);
     const passkeys = matchPasskeys(passkeysRes, authDoms);
     const dashlaneMatch = authDoms.find((x) => dashlaneSet.has(x)) || null;
-    let disclose = null;
-    for (const x of vdpDoms) {
-      if (discloseIdx.has(x)) { disclose = discloseIdx.get(x); break; }
-    }
-    let bountyHit = null;
-    for (const x of vdpDoms) {
-      if (bountyIdx.has(x)) { bountyHit = bountyIdx.get(x); break; }
-    }
+    const disclose = firstHit(discloseIdx, vdpDoms);
+    const bountyHit = firstHit(bountyIdx, vdpDoms);
 
     if (twofa) twofaCount++;
     if (passkeys && passkeys.entry.documentation) passkeyCount++;
@@ -498,38 +474,41 @@ async function main() {
     feedBanks[instEntry.id] = rec;
   }
 
+  function buildRosterEntry(base, ov, rawDomain) {
+    const domain = ov.domain || rawDomain;
+    if (!domain) return null;
+    const altDomains = [...new Set([...(ov.altDomains || []), ...(rawDomain && rawDomain !== domain ? [rawDomain] : [])])];
+    const authAltDomains = Array.isArray(ov.authAltDomains) ? ov.authAltDomains : [];
+    return {
+      ...base,
+      brand: ov.brand || base.brand,
+      type: ov.type || 'retail',
+      domain,
+      emailDomain: ov.emailDomain || registrableDomain(domain),
+      altDomains,
+      ...(authAltDomains.length ? { authAltDomains } : {})
+    };
+  }
+
   // 1. All active FDIC-insured banks
   for (const d of fdicRes.rows) {
     const cert = Number(d.CERT);
     if (!Number.isInteger(cert) || cert <= 0) continue;
     const id = `fdic-${cert}`;
     const ov = overrides[id] || overrides[String(cert)] || {};
-    const fdicDomain = cleanDomain(d.WEBADDR);
-    const domain = ov.domain || fdicDomain;
-    if (!domain) {
-      fdicSkippedNoDomain++;
-      continue;
-    }
-    const altDomains = [...new Set([...(ov.altDomains || []), ...(fdicDomain && fdicDomain !== domain ? [fdicDomain] : [])])];
-    const authAltDomains = Array.isArray(ov.authAltDomains) ? ov.authAltDomains : [];
-    const type = ov.type || 'retail';
-    const brand = ov.brand || String(d.NAME || '').trim();
-    const emailDomain = ov.emailDomain || registrableDomain(domain);
-
-    const instEntry = {
+    const instEntry = buildRosterEntry({
       id,
       institutionType: 'bank',
       registry: 'FDIC',
       cert,
       ncuaCharter: null,
       fedRssd: String(d.FED_RSSD || ''),
-      brand,
-      type,
-      domain,
-      emailDomain,
-      altDomains,
-      ...(authAltDomains.length ? { authAltDomains } : {})
-    };
+      brand: String(d.NAME || '').trim()
+    }, ov, cleanDomain(d.WEBADDR));
+    if (!instEntry) {
+      fdicSkippedNoDomain++;
+      continue;
+    }
     rosterBanks.push(instEntry);
     fdicIncluded++;
 
@@ -540,12 +519,12 @@ async function main() {
         legalName: d.NAME || null,
         city: d.CITY || null,
         state: d.STALP || null,
-        assetsThousands: d.ASSET != null ? Number(d.ASSET) : null,
-        depositsThousands: d.DEP != null ? Number(d.DEP) : null,
+        assetsThousands: toFiniteNumber(d.ASSET),
+        depositsThousands: toFiniteNumber(d.DEP),
         fdicWebaddr: d.WEBADDR || null,
         charterClass: d.BKCLASS || null,
         regulator: d.REGAGNT || null,
-        offices: d.OFFDOM != null ? Number(d.OFFDOM) : null,
+        offices: toFiniteNumber(d.OFFDOM),
         reportDate: d.REPDTE || null
       }
     });
@@ -556,32 +535,20 @@ async function main() {
     if (!Number.isInteger(cu.cuNumber) || cu.cuNumber <= 0) continue;
     const id = `ncua-${cu.cuNumber}`;
     const ov = overrides[id] || {};
-    const ncuaDomain = cleanDomain(cu.webaddr, { ncuaTruncatedGuard: true });
-    const domain = ov.domain || ncuaDomain;
-    if (!domain) {
-      ncuaSkippedNoDomain++;
-      continue;
-    }
-    const altDomains = [...new Set([...(ov.altDomains || []), ...(ncuaDomain && ncuaDomain !== domain ? [ncuaDomain] : [])])];
-    const authAltDomains = Array.isArray(ov.authAltDomains) ? ov.authAltDomains : [];
-    const type = ov.type || 'retail';
-    const brand = ov.brand || titleCaseCuName(cu.legalName);
-    const emailDomain = ov.emailDomain || registrableDomain(domain);
-
-    const instEntry = {
+    const cuName = titleCaseCuName(cu.legalName);
+    const instEntry = buildRosterEntry({
       id,
       institutionType: 'credit-union',
       registry: 'NCUA',
       cert: null,
       ncuaCharter: cu.cuNumber,
       fedRssd: cu.fedRssd || '',
-      brand,
-      type,
-      domain,
-      emailDomain,
-      altDomains,
-      ...(authAltDomains.length ? { authAltDomains } : {})
-    };
+      brand: cuName
+    }, ov, cleanDomain(cu.webaddr, { ncuaTruncatedGuard: true }));
+    if (!instEntry) {
+      ncuaSkippedNoDomain++;
+      continue;
+    }
     rosterBanks.push(instEntry);
     ncuaIncluded++;
 
@@ -589,11 +556,11 @@ async function main() {
       ncua: {
         charterNumber: cu.cuNumber,
         fedRssd: cu.fedRssd || '',
-        legalName: titleCaseCuName(cu.legalName),
+        legalName: cuName,
         city: cu.city,
         state: cu.state,
-        assetsThousands: Math.round((cu.assetsDollars || 0) / 1000),
-        depositsThousands: Math.round((cu.depositsDollars || 0) / 1000),
+        assetsThousands: cu.assetsDollars != null ? Math.round(cu.assetsDollars / 1000) : null,
+        depositsThousands: cu.depositsDollars != null ? Math.round(cu.depositsDollars / 1000) : null,
         ncuaWebaddr: cu.webaddr || null,
         regulator: 'NCUA',
         reportDate: ncuaRes.quarter
@@ -633,4 +600,8 @@ async function main() {
   console.log(`Open-feed matches: 2FA Directory=${twofaCount}, Passkeys=${passkeyCount}, VDP/Bounty=${vdpCount}, HSTS Preload=${hstsPreloadDomainCount} domain + ${hstsPreloadTldCount} TLD`);
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+if (require.main === module) {
+  main().catch((e) => { console.error(e); process.exit(1); });
+}
+
+module.exports = { cleanDomain, toFiniteNumber, titleCaseCuName, parseCsv, buildBountyIndex, buildDiscloseIndex };

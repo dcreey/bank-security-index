@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 3: Fast local on-device open-source LLM structured policy extractor (Apple MLX).
-
-Optimizations for scaling to all ~7,800+ U.S. banks & credit unions on Apple Silicon:
-  1. Pre-fills static SYSTEM_PROMPT into an MLX KV prompt cache ONCE at startup (saves ~550 prompt tokens per call).
-  2. Deduplicates shared vendor templates (Banno, Alkami, Q2, Kasasa, Fiserv) via bank-agnostic `templateHash`:
-     when an identical passage template was already extracted, reuses the scope/extraction pattern or skips
-     generic-education/business-only templates in 0ms!
-  3. Compact JSON array output schema + greedy decoding (temp=0.0) + max_tokens=240.
-
-NEVER writes directly to data/policies.json — all proposals MUST pass Stage 4
-(tools/verify-policy-quotes.js) for exact character-for-character verbatim verification.
-
-Usage:
-  .venv-mlx/bin/python tools/extract-policies-llm.py [--model mlx-community/Qwen2.5-7B-Instruct-4bit] [--limit 0] [--resume]
-"""
+"""Stage 3: Local Apple MLX structured policy extractor into cache/policy-candidates.jsonl (standalone for extract-smoke.py)."""
 import argparse
 import copy
 import hashlib
@@ -95,8 +81,6 @@ def passage_key(rec: dict) -> str:
 
 
 def build_system_prefix_cache(model, tokenizer):
-    """Prefill the static system prompt prefix once into a reusable MLX KV cache."""
-    # Qwen2.5 chatml format prefix up to user turn
     prefix_text = f"<|im_start|>system\n{SYSTEM_PROMPT}<|im_end|>\n<|im_start|>user\n"
     prefix_tokens = tokenizer.encode(prefix_text, add_special_tokens=False)
     cache = make_prompt_cache(model)
@@ -116,6 +100,25 @@ def clone_cache(base_cache):
             nc.values = mx.array(c.values)
         cloned.append(nc)
     return cloned
+
+
+def build_output_record(rec: dict, model_name: str, scope: str, claims: list, **extra) -> dict:
+    out = {
+        "passageKey": rec["passageKey"],
+        "templateHash": rec.get("templateHash"),
+        "domain": rec["domain"],
+        "brand": rec["brand"],
+        "instIds": rec.get("instIds", []),
+        "url": rec["url"],
+        "contentSha256": rec["contentSha256"],
+        "title": rec.get("title", ""),
+        "fetchedDate": rec.get("fetchedDate", ""),
+        "model": model_name,
+        "scope": scope,
+        "claims": claims,
+    }
+    out.update(extra)
+    return out
 
 
 def main():
@@ -147,7 +150,7 @@ def main():
                     th = old.get("templateHash")
                     if th and old.get("scope") in ("generic-education", "business-only", "unclear"):
                         template_skip_cache[th] = old["scope"]
-                except Exception:
+                except json.JSONDecodeError:
                     pass
 
     passages = []
@@ -203,21 +206,9 @@ def main():
             th = rec.get("templateHash")
             if th and th in template_skip_cache:
                 template_skips += 1
-                out_rec = {
-                    "passageKey": rec["passageKey"],
-                    "templateHash": th,
-                    "domain": rec["domain"],
-                    "brand": rec["brand"],
-                    "instIds": rec.get("instIds", []),
-                    "url": rec["url"],
-                    "contentSha256": rec["contentSha256"],
-                    "title": rec.get("title", ""),
-                    "fetchedDate": rec.get("fetchedDate", ""),
-                    "model": args.model,
-                    "scope": template_skip_cache[th],
-                    "claims": [],
-                    "reusedTemplateSkip": True,
-                }
+                out_rec = build_output_record(
+                    rec, args.model, template_skip_cache[th], [], reusedTemplateSkip=True
+                )
                 out_f.write(json.dumps(out_rec, ensure_ascii=False) + "\n")
                 out_f.flush()
                 continue
@@ -257,22 +248,8 @@ def main():
             elif th and scope in ("generic-education", "business-only", "unclear"):
                 template_skip_cache[th] = scope
 
-            out_rec = {
-                "passageKey": rec["passageKey"],
-                "templateHash": th,
-                "domain": rec["domain"],
-                "brand": rec["brand"],
-                "instIds": rec.get("instIds", []),
-                "url": rec["url"],
-                "contentSha256": rec["contentSha256"],
-                "title": rec.get("title", ""),
-                "fetchedDate": rec.get("fetchedDate", ""),
-                "model": args.model,
-                "scope": scope,
-                "claims": claims,
-            }
-            if "_parseError" in parsed:
-                out_rec["parseError"] = parsed["_parseError"]
+            extra = {"parseError": parsed["_parseError"]} if "_parseError" in parsed else {}
+            out_rec = build_output_record(rec, args.model, scope, claims, **extra)
             out_f.write(json.dumps(out_rec, ensure_ascii=False) + "\n")
             out_f.flush()
 

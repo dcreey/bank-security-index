@@ -1,6 +1,4 @@
-// Writes sitemap.xml: main index, methodology, contribute views, institution-type views, all state views,
-// and top 200 largest U.S. banks & credit unions (lab rule 23).
-// Run by build.sh: node tools/build-sitemap.js <output file>.
+// Writes sitemap.xml for build.sh (lab rule 23): node tools/build-sitemap.js <output file>.
 'use strict';
 const fs = require('fs');
 const path = require('path');

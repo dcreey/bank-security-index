@@ -1,13 +1,5 @@
 #!/usr/bin/env node
-// Automated data quality & pipeline health audit for the U.S. Bank Cybersecurity Readiness Index.
-// Run after `npm run fetch && npm run scan && npm run build-data` (and in CI / weekly refresh PRs) to catch:
-// - Network/DNS/DoH outages during a scan run (guards against publishing broken weekly refreshes)
-// - Malformed FDIC domains (e.g., wwww. typos, whitespace, missing TLDs)
-// - Uncited Tier 2/3 policy claims
-// - Vendor-subdomain false positives in bounty-targets-data
-// - Catch-all inflation on /.well-known/change-password
-// - Charter inconsistencies where sister banks on the same consumer domain have conflicting scores
-// Exits 1 on any hard failure; prints a Markdown summary suitable for GitHub Actions PR descriptions with --md.
+// Data quality & pipeline health audit; exits 1 on hard failures (--md prints Markdown for refresh PRs).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -17,12 +9,13 @@ const ROOT = path.join(__dirname, '..');
 const MD = process.argv.includes('--md');
 
 function runAudit() {
-  const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/roster.json'), 'utf8'));
-  const overrides = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/overrides.json'), 'utf8')).overrides || {};
-  const feeds = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/feeds.json'), 'utf8'));
-  const scans = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/passive-scans.json'), 'utf8'));
-  const policies = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/policies.json'), 'utf8'));
-  const index = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/index.json'), 'utf8'));
+  const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+  const roster = readJson('data/roster.json');
+  const overrides = readJson('data/overrides.json').overrides || {};
+  const feeds = readJson('data/feeds.json');
+  const scans = readJson('data/passive-scans.json');
+  const policies = readJson('data/policies.json');
+  const index = readJson('data/index.json');
 
   const failures = [];
   const warnings = [];
@@ -120,13 +113,13 @@ function runAudit() {
     if (fb.hstsPreload && fb.hstsPreload.preloaded) {
       if (fb.hstsPreload.scope === 'domain') reconciliation.hstsPreloadDomain++;
       else reconciliation.hstsPreloadTld++;
-      if (sc && sc.web && sc.web.tls && sc.web.tls.protocol && !sc.web.headersObserved && !sc.web.headers.hsts.present) reconciliation.hstsPreloadRescuedWaf++;
+      if (sc?.web?.tls?.protocol && !sc.web.headersObserved && !sc.web.headers?.hsts?.present) reconciliation.hstsPreloadRescuedWaf++;
     }
     if (seenDomains.has(b.domain)) continue;
     seenDomains.add(b.domain);
 
     // Explicit domain preload vs live 200 omitting HSTS
-    if (fb.hstsPreload && fb.hstsPreload.scope === 'domain' && sc && sc.web.headersObserved && !sc.web.headers.hsts.present) {
+    if (fb.hstsPreload && fb.hstsPreload.scope === 'domain' && sc?.web?.headersObserved && !sc.web.headers?.hsts?.present) {
       reconciliation.hstsPreloadMissingLiveHeader.push(`${b.brand} (${b.domain})`);
     }
     // Passkeys Directory vs Dashlane Passkeys Resources

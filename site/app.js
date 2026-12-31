@@ -1,6 +1,4 @@
-// Client application for U.S. Bank Cybersecurity Readiness Index (~7,900+ FDIC banks & NCUA credit unions).
-// Pure vanilla JS, zero third-party requests, uses vendored Useful AI Lab kit (LabUrlState + LabAiCopy).
-// Loads compact /data/index.json on startup and fetches individual /data/shards/<numId % 64>.json on demand.
+// Client app for U.S. Bank Cybersecurity Readiness Index (vendored LabUrlState + LabAiCopy).
 (function () {
   'use strict';
 
@@ -12,6 +10,7 @@
   var Plain = window.BankPlain;
 
   var PAGE_SIZE = 50;
+  var FILTER_KEYS = ['inst', 'state', 'size', 'type', 'factor', 'cited', 'sort'];
 
   var FIELDS = {
     tab: { type: 'enum', values: ['index', 'methodology', 'contribute'], default: 'index' },
@@ -41,13 +40,25 @@
     name: 'by name'
   };
 
+  var FACTOR_BADGE = { 'phishing-resistant': 'good', 'app-or-token': 'warn', 'sms-voice-email': 'bad' };
+  // Old sort query values from before login and website setup were separated: keep old links working.
+  var OLD_SORTS = { public: 'setup', email: 'setup', web: 'setup', score: 'login' };
+  var SORTERS = {
+    assets: function (a, b) { return ((b.assetsBillions || 0) - (a.assetsBillions || 0)) || Login.compare(a, b); },
+    setup: Login.compareSetup,
+    name: function (a, b) { return a.brand.localeCompare(b.brand); },
+    login: Login.compare
+  };
+
   var DATA = null;
   var SHARD_CACHE = {};
   var ACTIVE_DETAIL_TOKEN = 0;
-  // Sort orders from before login and website setup were separated: their old links still open.
-  var OLD_SORTS = { public: 'setup', email: 'setup', web: 'setup', score: 'login' };
   var view = currentView(UrlState.read(FIELDS, location.search));
   var indexAiBox = null;
+
+  var fmtNum = function (n) { return n.toLocaleString('en-US'); };
+  var pctText = function (n) { return n == null ? '—' : n + '%'; };
+  var factorBadge = function (factor) { return FACTOR_BADGE[factor] || 'muted'; };
 
   function currentView(v) {
     v.sort = OLD_SORTS[v.sort] || v.sort;
@@ -74,39 +85,26 @@
     return node;
   }
 
-  function factorBadgeClass(factor) {
-    if (factor === 'phishing-resistant') return 'good';
-    if (factor === 'app-or-token') return 'warn';
-    if (factor === 'sms-voice-email') return 'bad';
-    return 'muted';
-  }
-
-  function pctText(n) {
-    return n == null ? '—' : n + '%';
+  function extLink(href, text, className) {
+    var attrs = { href: href, target: '_blank', rel: 'noopener noreferrer', text: text };
+    if (className) attrs.className = className;
+    return el('a', attrs);
   }
 
   function formatAssets(b) {
     if (b.assetsBillions == null) return '—';
     if (b.assetsBillions >= 1) return '$' + b.assetsBillions.toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'B';
-    var millions = Math.round(b.assetsBillions * 1000);
-    return '$' + millions.toLocaleString('en-US') + 'M';
+    return '$' + fmtNum(Math.round(b.assetsBillions * 1000)) + 'M';
   }
 
-  function regLabel(b) {
-    if (b.cert != null) return 'FDIC CERT ' + b.cert;
-    if (b.ncuaCharter != null) return 'NCUA Charter ' + b.ncuaCharter;
+  function regId(b, long) {
+    if (b.cert != null) return (long ? 'FDIC CERT ' : 'FDIC ') + b.cert;
+    if (b.ncuaCharter != null) return (long ? 'NCUA Charter ' : 'NCUA ') + b.ncuaCharter;
     return b.id;
   }
 
-  function regShort(b) {
-    if (b.cert != null) return 'FDIC ' + b.cert;
-    if (b.ncuaCharter != null) return 'NCUA ' + b.ncuaCharter;
-    return b.id;
-  }
-
-  function bankParamFor(b) {
-    // Keep clean numeric ?bank=628 for FDIC banks and ?bank=ncua-5536 for NCUA credit unions
-    return b.cert != null ? String(b.cert) : b.id;
+  function isPolicyCheckId(id) {
+    return id.indexOf('web.') !== 0 && id.indexOf('email.') !== 0 && id !== 'login.wellKnownDiscovery' && id !== 'disclosure.securityTxt';
   }
 
   function findInstitutionByParam(param) {
@@ -159,13 +157,11 @@
       return true;
     });
 
+    var cmp = SORTERS[view.sort] || Login.compare;
     list.sort(function (a, b) {
-      // While searching, the closest name comes first, unless the person chose another order.
+      // While searching, closest name comes first unless the user picked another order.
       if (q && view.sort === FIELDS.sort.default && ranks[a.id] !== ranks[b.id]) return ranks[a.id] - ranks[b.id];
-      if (view.sort === 'assets') return ((b.assetsBillions || 0) - (a.assetsBillions || 0)) || Login.compare(a, b);
-      if (view.sort === 'setup') return Login.compareSetup(a, b);
-      if (view.sort === 'name') return a.brand.localeCompare(b.brand);
-      return Login.compare(a, b);
+      return cmp(a, b);
     });
     return list;
   }
@@ -173,14 +169,13 @@
   function populateStates() {
     var sel = document.getElementById('stateSelect');
     sel.innerHTML = '';
-    sel.appendChild(el('option', { value: 'all', text: 'All states (' + DATA.stats.bankCount.toLocaleString('en-US') + ')' }));
+    sel.appendChild(el('option', { value: 'all', text: 'All states (' + fmtNum(DATA.stats.bankCount) + ')' }));
     (DATA.states || []).forEach(function (st) {
-      sel.appendChild(el('option', { value: st.code, text: st.code + ' (' + st.count.toLocaleString('en-US') + ')' }));
+      sel.appendChild(el('option', { value: st.code, text: st.code + ' (' + fmtNum(st.count) + ')' }));
     });
     if (view.state && view.state !== 'all') {
       var up = view.state.toUpperCase();
-      var exists = (DATA.states || []).some(function (st) { return st.code === up; });
-      view.state = exists ? up : 'all';
+      view.state = (DATA.states || []).some(function (st) { return st.code === up; }) ? up : 'all';
     }
   }
 
@@ -188,14 +183,13 @@
     var s = DATA.stats;
     var bar = document.getElementById('statsBar');
     bar.innerHTML = '';
-    var num = function (n) { return n.toLocaleString('en-US'); };
     var cards = [
-      { num: num(s.bankCount), lbl: 'banks and credit unions: ' + num(s.fdicBankCount) + ' banks (FDIC) + ' + num(s.ncuaCreditUnionCount) + ' credit unions (NCUA)' },
-      { num: num(s.knownLoginCount), lbl: 'where we know how sign-ins are protected. For the other ' + num(s.bankCount - s.knownLoginCount) + ', we don’t know yet' },
-      { num: num(s.phishingResistantCount), lbl: 'offer a passkey or security key' },
-      { num: num(s.appOrTokenCount), lbl: 'offer app or device codes, but no passkey or key that we found' },
-      { num: num(s.smsOnlyCount), lbl: 'where text, call or email codes are all we found' },
-      { num: s.avgPublicHygiene + '%', lbl: 'average website and email setup (' + num(s.scannedCount) + ' scanned). This isn’t login safety' }
+      { num: fmtNum(s.bankCount), lbl: 'banks and credit unions: ' + fmtNum(s.fdicBankCount) + ' banks (FDIC) + ' + fmtNum(s.ncuaCreditUnionCount) + ' credit unions (NCUA)' },
+      { num: fmtNum(s.knownLoginCount), lbl: 'where we know how sign-ins are protected. For the other ' + fmtNum(s.bankCount - s.knownLoginCount) + ', we don’t know yet' },
+      { num: fmtNum(s.phishingResistantCount), lbl: 'offer a passkey or security key' },
+      { num: fmtNum(s.appOrTokenCount), lbl: 'offer app or device codes, but no passkey or key that we found' },
+      { num: fmtNum(s.smsOnlyCount), lbl: 'where text, call or email codes are all we found' },
+      { num: s.avgPublicHygiene + '%', lbl: 'average website and email setup (' + fmtNum(s.scannedCount) + ' scanned). This isn’t login safety' }
     ];
     cards.forEach(function (c) {
       bar.appendChild(el('div', { className: 'stat' }, [
@@ -203,6 +197,14 @@
         el('div', { className: 'lbl', text: c.lbl })
       ]));
     });
+  }
+
+  function applyQuickFilter(key, val) {
+    view.tab = 'index';
+    view[key] = val;
+    view.page = 1;
+    UrlState.sync(FIELDS, view, { push: true });
+    renderAll();
   }
 
   function renderKeyFindings() {
@@ -213,7 +215,6 @@
     var megaAll = DATA.banks.filter(function (b) { return b.sizeTier === 'mega'; });
     var megaKeys = megaAll.filter(function (b) { return Login.group(b) <= 1; });
     var megaUnknown = megaAll.filter(function (b) { return Login.group(b) === Login.UNKNOWN; });
-    var num = function (n) { return n.toLocaleString('en-US'); };
 
     box.innerHTML = '';
     box.hidden = false;
@@ -222,51 +223,29 @@
     var items = [
       el('li', null, [
         el('strong', { text: 'Most sign-ins are still unknown. ' }),
-        'We know how ' + num(s.knownLoginCount) + ' of ' + num(s.bankCount) + ' banks and credit unions protect them. Unknown isn’t a bad mark.'
+        'We know how ' + fmtNum(s.knownLoginCount) + ' of ' + fmtNum(s.bankCount) + ' banks and credit unions protect them. Unknown isn’t a bad mark.'
       ]),
       el('li', null, [
         el('strong', { text: megaKeys.length + ' of the ' + megaAll.length + ' biggest banks ($100 billion or more)' }),
         ' offer a passkey or security key: ' + megaKeys.map(function (b) { return b.brand; }).join(', ') + '. For ' + megaUnknown.length + ' of them we don’t know.'
       ])
     ];
-    if (strongList.length) items.push(el('li', null, [
-      el('strong', { text: strongList.length === 1 ? 'One lets you turn off text codes, that we found: ' : strongList.length + ' let you turn off text codes, that we found: ' }),
-      strongList.map(function (b) { return b.brand + (b.state ? ' (' + b.state + ')' : ''); }).join(', ') + '. It only helps if you switch it on.'
-    ]));
+    if (strongList.length) {
+      items.push(el('li', null, [
+        el('strong', { text: strongList.length === 1 ? 'One lets you turn off text codes, that we found: ' : strongList.length + ' let you turn off text codes, that we found: ' }),
+        strongList.map(function (b) { return b.brand + (b.state ? ' (' + b.state + ')' : ''); }).join(', ') + '. It only helps if you switch it on.'
+      ]));
+    }
     items.push(el('li', null, [
       el('strong', { text: 'Website and email setup is a separate result. ' }),
-      num(s.dmarcRejectCount) + ' of the ' + num(s.scannedCount) + ' we could scan tell email services to reject mail that fakes their address. That helps against fake emails. It says nothing about how your login is protected.'
+      fmtNum(s.dmarcRejectCount) + ' of the ' + fmtNum(s.scannedCount) + ' we could scan tell email services to reject mail that fakes their address. That helps against fake emails. It says nothing about how your login is protected.'
     ]));
 
     box.appendChild(el('ul', null, items));
-
-    var actions = el('div', { className: 'findings-actions' });
-    actions.appendChild(el('button', {
-      type: 'button',
-      className: 'ghost small',
-      text: 'Banks with a fact quoted from their own page (' + (s.citedPolicyInstitutionsCount || 0) + ')',
-      onClick: function () {
-        view.tab = 'index';
-        view.cited = 'yes';
-        view.page = 1;
-        UrlState.sync(FIELDS, view, { push: true });
-        renderAll();
-      }
-    }));
-    actions.appendChild(el('button', {
-      type: 'button',
-      className: 'ghost small',
-      text: 'Banks with a passkey or security key (' + s.phishingResistantCount + ')',
-      onClick: function () {
-        view.tab = 'index';
-        view.factor = 'phishing-resistant';
-        view.page = 1;
-        UrlState.sync(FIELDS, view, { push: true });
-        renderAll();
-      }
-    }));
-
-    box.appendChild(actions);
+    box.appendChild(el('div', { className: 'findings-actions' }, [
+      el('button', { type: 'button', className: 'ghost small', text: 'Banks with a fact quoted from their own page (' + (s.citedPolicyInstitutionsCount || 0) + ')', onClick: function () { applyQuickFilter('cited', 'yes'); } }),
+      el('button', { type: 'button', className: 'ghost small', text: 'Banks with a passkey or security key (' + s.phishingResistantCount + ')', onClick: function () { applyQuickFilter('factor', 'phishing-resistant'); } })
+    ]));
   }
 
   function refreshIndexAiBox() {
@@ -284,42 +263,38 @@
 
   function buildIndexCopyText() {
     var list = filteredBanks();
-    var pageUrl = UrlState.url(FIELDS, view);
     var sample = list.slice(0, 60);
     var notBank = Search.notABank(view.q);
+    var s = DATA.stats;
     return AiCopy.build({
-      intro: 'U.S. Bank Cybersecurity Readiness Index (Useful AI Lab) — what is known about how ' + DATA.stats.bankCount.toLocaleString('en-US') + ' U.S. banks and credit unions protect sign-ins, and separately, how their websites and email are set up.',
-      url: pageUrl,
-      blocks: [
-        {
-          heading: 'Current filtered view (' + list.length.toLocaleString('en-US') + ' matching institutions, ' + (view.sort === 'login' && Search.norm(view.q) ? 'closest name first' : SORT_TEXT[view.sort]) + ')',
-          lines: [
-            'Website and email checks: ' + Dates.scanRange(sample) + ' (each row has its own date) | Open feeds updated: ' + Dates.format(DATA.feedsFetchedDate) + ' | Rubric v' + DATA.rubricVersion,
-            'National stats (' + DATA.stats.fdicBankCount.toLocaleString('en-US') + ' FDIC banks + ' + DATA.stats.ncuaCreditUnionCount.toLocaleString('en-US') + ' NCUA credit unions): ' +
-            DATA.stats.dmarcRejectCount.toLocaleString('en-US') + ' DMARC p=reject; ' +
-            DATA.stats.postQuantumTlsCount.toLocaleString('en-US') + ' TLS 1.3 Post-Quantum ML-KEM; ' +
-            DATA.stats.validSecurityTxtCount.toLocaleString('en-US') + ' valid security.txt.'
-          ].concat(notBank ? [notBank.text + ' Quote: "' + notBank.quote + '" (' + notBank.sourceUrl + ', ' + Dates.label('Checked', notBank.verifiedDate) + ')'] : []),
-          table: {
-            head: ['Institution', 'Registry ID', 'State', 'Assets', 'Strongest sign-in method found', 'Can text codes be turned off?', 'Login info date', 'Website and email setup (not login safety)', 'Website and email date'],
-            rows: sample.map(function (b) {
-              return [
-                b.brand,
-                regShort(b),
-                b.state || '—',
-                formatAssets(b),
-                b.bestFactorShort,
-                Login.textCodes(b) || '—',
-                Dates.entry(b).login,
-                b.notScanned ? 'Not scanned' : pctText(b.publicHygieneScore),
-                Dates.entry(b).scan
-              ];
-            }),
-            total: list.length,
-            noun: 'institutions'
-          }
+      intro: 'U.S. Bank Cybersecurity Readiness Index (Useful AI Lab) — what is known about how ' + fmtNum(s.bankCount) + ' U.S. banks and credit unions protect sign-ins, and separately, how their websites and email are set up.',
+      url: UrlState.url(FIELDS, view),
+      blocks: [{
+        heading: 'Current filtered view (' + fmtNum(list.length) + ' matching institutions, ' + (view.sort === 'login' && Search.norm(view.q) ? 'closest name first' : SORT_TEXT[view.sort]) + ')',
+        lines: [
+          'Website and email checks: ' + Dates.scanRange(sample) + ' (each row has its own date) | Open feeds updated: ' + Dates.format(DATA.feedsFetchedDate) + ' | Rubric v' + DATA.rubricVersion,
+          'National stats (' + fmtNum(s.fdicBankCount) + ' FDIC banks + ' + fmtNum(s.ncuaCreditUnionCount) + ' NCUA credit unions): ' +
+          fmtNum(s.dmarcRejectCount) + ' DMARC p=reject; ' + fmtNum(s.postQuantumTlsCount) + ' TLS 1.3 Post-Quantum ML-KEM; ' + fmtNum(s.validSecurityTxtCount) + ' valid security.txt.'
+        ].concat(notBank ? [notBank.text + ' Quote: "' + notBank.quote + '" (' + notBank.sourceUrl + ', ' + Dates.label('Checked', notBank.verifiedDate) + ')'] : []),
+        table: {
+          head: ['Institution', 'Registry ID', 'State', 'Assets', 'Strongest sign-in method found', 'Can text codes be turned off?', 'Login info date', 'Website and email setup (not login safety)', 'Website and email date'],
+          rows: sample.map(function (b) {
+            return [
+              b.brand,
+              regId(b, false),
+              b.state || '—',
+              formatAssets(b),
+              b.bestFactorShort,
+              Login.textCodes(b) || '—',
+              Dates.entry(b).login,
+              b.notScanned ? 'Not scanned' : pctText(b.publicHygieneScore),
+              Dates.entry(b).scan
+            ];
+          }),
+          total: list.length,
+          noun: 'institutions'
         }
-      ],
+      }],
       sources: [
         'FDIC BankFind Suite & NCUA Call Report Data (Public Domain), ' + DATA.feedsFetchedDate,
         '2FA Directory & Passkeys Directory (CC-BY-4.0), ' + DATA.feedsFetchedDate,
@@ -335,12 +310,11 @@
     });
   }
 
-  /** A bank's list row, which carries the login answer's date. */
   function rowOf(b) {
     return DATA.banks.find(function (x) { return x.id === b.id; }) || b;
   }
 
-  /** A bank's checks under five headings. The website checks that the data files keep under login and disclosure go with the website. */
+  // Group website checks that live under login/disclosure in data files with the website section.
   function sectionsOf(b) {
     var moved = { 'login.wellKnownDiscovery': 1, 'disclosure.securityTxt': 1 };
     var of = function (id, kept) { return b.areas[id].checks.filter(function (c) { return Boolean(moved[c.id]) !== kept; }); };
@@ -353,9 +327,9 @@
     ];
   }
 
-  /** A check's result in a word: never a number, so unknown can't look like zero. */
+  // Never show numeric points per check so unknown can't look like zero.
   function resultOf(c, b) {
-    if (c.id === 'login.bestFactor') return { text: b.bestFactorShort, cls: factorBadgeClass(b.bestFactor) };
+    if (c.id === 'login.bestFactor') return { text: b.bestFactorShort, cls: factorBadge(b.bestFactor) };
     if (c.status === 'pass') return { text: 'Yes', cls: 'good' };
     if (c.status === 'partial') return { text: 'Partly', cls: 'warn' };
     if (c.status === 'fail') return { text: 'No', cls: 'bad' };
@@ -363,23 +337,22 @@
   }
 
   function buildBankCopyText(b) {
-    var pageUrl = UrlState.url(FIELDS, view);
+    var advice = Login.advice(b);
     var blocks = [
       {
         heading: b.brand + ' (' + b.legalName + ')',
         lines: [
-          regLabel(b) + (b.fedRssd ? ' | Federal Reserve RSSD ID: ' + b.fedRssd : '') + ' | Domain: ' + b.domain + ' | Assets: ' + formatAssets(b),
+          regId(b, true) + (b.fedRssd ? ' | Federal Reserve RSSD ID: ' + b.fedRssd : '') + ' | Domain: ' + b.domain + ' | Assets: ' + formatAssets(b),
           'Signing in: ' + Login.answer(b) + ' (' + Dates.entry(rowOf(b)).login + ')',
           'Strongest sign-in method found: ' + b.bestFactorShort + (Login.textCodes(b) ? ' | Can text codes be turned off? ' + Login.textCodes(b) : ''),
           'Website and email setup (separate from login safety): ' + (b.notScanned ? b.notScanned + ' (' + b.domain + ')' : b.publicHygieneScore + '%') + ' (' + Dates.entry(b).scan + ')'
         ].concat(b.sharedSiteNote || []).concat(b.readNote ? ['Read but not counted: ' + b.readNote.text + ' Quote: "' + b.readNote.quote + '" (' + b.readNote.sourceUrl + ', checked ' + b.readNote.verifiedDate + ')'] : [])
+      },
+      {
+        heading: 'What to do',
+        lines: advice.steps.concat(advice.fake, advice.sources.map(function (s) { return 'Source: ' + s.name + ', ' + s.url + ' (' + Dates.label('Checked', s.verifiedDate) + ')'; }))
       }
     ];
-    var advice = Login.advice(b);
-    blocks.push({
-      heading: 'What to do',
-      lines: advice.steps.concat(advice.fake, advice.sources.map(function (s) { return 'Source: ' + s.name + ', ' + s.url + ' (' + Dates.label('Checked', s.verifiedDate) + ')'; }))
-    });
     sectionsOf(b).forEach(function (sec) {
       blocks.push({
         heading: sec.title,
@@ -399,7 +372,7 @@
     });
     return AiCopy.build({
       intro: 'U.S. Bank Cybersecurity Readiness Index — detailed evidence report for ' + b.brand + '.',
-      url: pageUrl,
+      url: UrlState.url(FIELDS, view),
       blocks: blocks,
       sources: [
         (b.registry === 'NCUA' ? 'NCUA Call Report Data' : 'FDIC BankFind Suite') + ' (' + DATA.feedsFetchedDate + ')',
@@ -414,25 +387,54 @@
     });
   }
 
+  function renderCheckSection(b, sec) {
+    var det = el('details', { className: 'area-card', open: '' });
+    var known = sec.checks.filter(function (c) { return c.status !== 'unverified'; }).length;
+    det.appendChild(el('summary', null, [
+      el('span', { text: sec.title }),
+      el('span', { className: 'area-score', text: sec.setup && !b.notScanned ? b.publicHygieneScore + '%' : known ? known + ' of ' + sec.checks.length + ' known' : 'Unknown' })
+    ]));
+
+    var list = el('div', { className: 'check-list' });
+    sec.checks.forEach(function (c) {
+      var result = resultOf(c, b);
+      var tierInfo = TIER_LABELS[c.tier] || TIER_LABELS.unverified;
+      var meta = el('div', { className: 'check-meta' }, [
+        el('span', { className: 'tier ' + tierInfo.cls, text: tierInfo.text }),
+        c.source ? el('span', { text: c.source }) : null,
+        c.sourceUrl ? extLink(c.sourceUrl, 'Source ↗') : null,
+        el('span', { text: Dates.check(c) })
+      ]);
+      list.appendChild(el('div', { className: 'check-row' }, [
+        el('div', { className: 'check-top' }, [
+          el('strong', { text: Plain.CHECKS[c.id][0] }),
+          el('span', { className: 'badge ' + result.cls, text: result.text })
+        ]),
+        el('div', { className: 'note', text: Plain.CHECKS[c.id][1] }),
+        c.status !== 'unverified' ? el('div', null, 'What we saw: ' + c.summary) : null,
+        meta,
+        c.quote ? el('blockquote', { className: 'quote', text: '“' + c.quote + '”' }) : null,
+        c.raw ? el('pre', { className: 'raw-rec', text: c.raw }) : null
+      ]));
+    });
+    det.appendChild(list);
+    return det;
+  }
+
   function paintBankDetail(b) {
     var box = document.getElementById('bankDetail');
     box.hidden = false;
     box.innerHTML = '';
 
-    var idText = b.brand + ' (' + regLabel(b) + ')';
-    var qBank = encodeURIComponent(idText);
+    var qBank = encodeURIComponent(b.brand + ' (' + regId(b, true) + ')');
     var correctionUrl = 'https://github.com/dcreey/bank-security-index/issues/new?template=bank-correction.yml&title=' + encodeURIComponent('[Correction] ' + b.brand) + '&bank=' + qBank;
     var customerUrl = 'https://github.com/dcreey/bank-security-index/issues/new?template=customer-report.yml&title=' + encodeURIComponent('[Customer Report] ' + b.brand) + '&bank=' + qBank;
 
-    var head = el('div', { className: 'detail-head' }, [
+    box.appendChild(el('div', { className: 'detail-head' }, [
       el('div', null, [
         el('h2', { text: b.brand }),
-        el('div', { className: 'note', text: b.legalName + ' · ' + regLabel(b) + (b.fedRssd ? ' · Fed RSSD ' + b.fedRssd : '') + (b.city ? ' · ' + b.city + ', ' + b.state : '') + (b.regulator ? ' · Regulator: ' + b.regulator : '') + ' · Assets: ' + formatAssets(b) }),
-        el('div', { className: 'note' }, [
-          'Consumer domain: ',
-          el('code', { text: b.domain }),
-          ' · Website and email: ' + Dates.entry(b).scan
-        ])
+        el('div', { className: 'note', text: b.legalName + ' · ' + regId(b, true) + (b.fedRssd ? ' · Fed RSSD ' + b.fedRssd : '') + (b.city ? ' · ' + b.city + ', ' + b.state : '') + (b.regulator ? ' · Regulator: ' + b.regulator : '') + ' · Assets: ' + formatAssets(b) }),
+        el('div', { className: 'note' }, ['Consumer domain: ', el('code', { text: b.domain }), ' · Website and email: ' + Dates.entry(b).scan])
       ]),
       el('button', {
         type: 'button',
@@ -444,18 +446,17 @@
           renderAll();
         }
       })
-    ]);
-    box.appendChild(head);
+    ]));
 
     var codes = Login.textCodes(b);
     box.appendChild(el('div', { className: 'login-answer' }, [
       el('div', { className: 'k', text: 'Signing in' }),
-      el('div', { className: 'v' }, [el('span', { className: 'badge ' + factorBadgeClass(b.bestFactor), text: b.bestFactorShort })]),
+      el('div', { className: 'v' }, [el('span', { className: 'badge ' + factorBadge(b.bestFactor), text: b.bestFactorShort })]),
       el('p', { text: Login.answer(b) }),
       el('div', { className: 'note', text: 'Login info: ' + Dates.entry(rowOf(b)).login })
     ]));
 
-    var kpis = el('div', { className: 'detail-kpis' }, [
+    box.appendChild(el('div', { className: 'detail-kpis' }, [
       codes ? el('div', { className: 'detail-kpi' }, [
         el('div', { className: 'k', text: 'Can you turn off text codes?' }),
         el('div', { className: 'v', text: codes }),
@@ -466,8 +467,7 @@
         el('div', { className: 'v', text: b.notScanned ? 'Not scanned' : b.publicHygieneScore + '%' }),
         el('div', { className: 's', text: b.notScanned ? "We couldn't reach the address on record" : 'A separate result, seen from outside. It says nothing about how your login is protected.' })
       ])
-    ]);
-    box.appendChild(kpis);
+    ]));
 
     var advice = Login.advice(b);
     var howTo = b.areas.login.checks[0];
@@ -476,7 +476,7 @@
       el('h3', { text: 'What to do' }),
       bullets(advice.steps),
       Login.group(b) !== Login.UNKNOWN && howTo.sourceUrl ? el('p', null, [
-        el('a', { href: howTo.sourceUrl, target: '_blank', rel: 'noopener noreferrer', text: 'The page about signing in at ' + b.brand + ' ↗' }),
+        extLink(howTo.sourceUrl, 'The page about signing in at ' + b.brand + ' ↗'),
         ' · ' + Dates.check(howTo)
       ]) : null,
       el('h4', { text: 'Is that message really from ' + b.brand + '?' }),
@@ -484,7 +484,7 @@
       el('details', { className: 'note' }, [
         el('summary', { text: 'Where this advice comes from' }),
         el('ul', { className: 'plain' }, advice.sources.map(function (s) {
-          return el('li', null, [el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.name + ' ↗' }), ' “' + s.quote + '” ' + Dates.label('Checked', s.verifiedDate)]);
+          return el('li', null, [extLink(s.url, s.name + ' ↗'), ' “' + s.quote + '” ' + Dates.label('Checked', s.verifiedDate)]);
         }))
       ])
     ]));
@@ -494,85 +494,45 @@
       box.appendChild(el('div', { className: 'gap-box' }, [
         el('strong', { text: 'What we read, but don\u2019t count: ' }),
         b.readNote.text + ' ',
-        el('a', { href: b.readNote.sourceUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Source ↗' }),
+        extLink(b.readNote.sourceUrl, 'Source ↗'),
         ' (' + Dates.label('Checked', b.readNote.verifiedDate) + ')',
         el('blockquote', { className: 'quote', text: '“' + b.readNote.quote + '”' })
       ]));
     }
 
-    // Targeted "Help verify" callout listing exact unverified behind-the-login / policy checks
     var unverifiedChecks = [];
     DATA.areas.forEach(function (areaMeta) {
       b.areas[areaMeta.id].checks.forEach(function (c) {
-        if (c.status === 'unverified' && c.id.indexOf('web.') !== 0 && c.id.indexOf('email.') !== 0 && c.id !== 'login.wellKnownDiscovery' && c.id !== 'disclosure.securityTxt') unverifiedChecks.push(c);
+        if (c.status === 'unverified' && isPolicyCheckId(c.id)) unverifiedChecks.push(c);
       });
     });
     if (unverifiedChecks.length > 0) {
-      var vBox = el('div', { className: 'verify-box' }, [
+      box.appendChild(el('div', { className: 'verify-box' }, [
         el('strong', { text: 'Do you bank with ' + b.brand + '? Help us find out:' }),
-        el('ul', null, unverifiedChecks.map(function (c) {
-          return el('li', { text: Plain.CHECKS[c.id][0] });
-        })),
+        el('ul', null, unverifiedChecks.map(function (c) { return el('li', { text: Plain.CHECKS[c.id][0] }); })),
         el('div', { className: 'detail-actions' }, [
-          el('a', { className: 'btn small', href: customerUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Tell us what you see in your account ↗' }),
-          el('a', { className: 'btn ghost small', href: correctionUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Send us the bank’s page about it ↗' })
+          extLink(customerUrl, 'Tell us what you see in your account ↗', 'btn small'),
+          extLink(correctionUrl, 'Send us the bank’s page about it ↗', 'btn ghost small')
         ])
-      ]);
-      box.appendChild(vBox);
+      ]));
     }
 
-    sectionsOf(b).forEach(function (sec) {
-      var det = el('details', { className: 'area-card', open: '' });
-      var known = sec.checks.filter(function (c) { return c.status !== 'unverified'; }).length;
-      det.appendChild(el('summary', null, [
-        el('span', { text: sec.title }),
-        el('span', { className: 'area-score', text: sec.setup && !b.notScanned ? b.publicHygieneScore + '%' : known ? known + ' of ' + sec.checks.length + ' known' : 'Unknown' })
-      ]));
-
-      var list = el('div', { className: 'check-list' });
-      sec.checks.forEach(function (c) {
-        var result = resultOf(c, b);
-        var tierInfo = TIER_LABELS[c.tier] || TIER_LABELS.unverified;
-        var row = el('div', { className: 'check-row' });
-        row.appendChild(el('div', { className: 'check-top' }, [
-          el('strong', { text: Plain.CHECKS[c.id][0] }),
-          el('span', { className: 'badge ' + result.cls, text: result.text })
-        ]));
-        row.appendChild(el('div', { className: 'note', text: Plain.CHECKS[c.id][1] }));
-        if (c.status !== 'unverified') row.appendChild(el('div', null, 'What we saw: ' + c.summary));
-        var meta = el('div', { className: 'check-meta' }, [
-          el('span', { className: 'tier ' + tierInfo.cls, text: tierInfo.text })
-        ]);
-        if (c.source) meta.appendChild(el('span', { text: c.source }));
-        if (c.sourceUrl) {
-          meta.appendChild(el('a', { href: c.sourceUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Source ↗' }));
-        }
-        meta.appendChild(el('span', { text: Dates.check(c) }));
-        row.appendChild(meta);
-        if (c.quote) row.appendChild(el('blockquote', { className: 'quote', text: '“' + c.quote + '”' }));
-        if (c.raw) row.appendChild(el('pre', { className: 'raw-rec', text: c.raw }));
-        list.appendChild(row);
-      });
-      det.appendChild(list);
-      box.appendChild(det);
-    });
+    sectionsOf(b).forEach(function (sec) { box.appendChild(renderCheckSection(b, sec)); });
 
     box.appendChild(el('div', { className: 'detail-actions' }, [
-      el('a', { className: 'btn ghost', href: correctionUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Correct something here ↗' }),
-      el('a', { className: 'btn ghost', href: customerUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Report what you see in your account ↗' })
+      extLink(correctionUrl, 'Correct something here ↗', 'btn ghost'),
+      extLink(customerUrl, 'Report what you see in your account ↗', 'btn ghost')
     ]));
 
-    var aiWrap = el('div', { className: 'ai-section' }, [
-      el('h3', { text: 'Ask an AI about ' + b.brand })
-    ]);
-    var bankAiBox = AiCopy.box({
-      site: 'U.S. Bank Cybersecurity Readiness Index',
-      url: UrlState.url(FIELDS, view),
-      question: 'How does ' + b.brand + ' protect my login, and what isn\'t known?',
-      get: function () { return buildBankCopyText(b); }
-    });
-    aiWrap.appendChild(bankAiBox);
-    box.appendChild(aiWrap);
+    box.appendChild(el('div', { className: 'ai-section' }, [
+      el('h3', { text: 'Ask an AI about ' + b.brand }),
+      AiCopy.box({
+        site: 'U.S. Bank Cybersecurity Readiness Index',
+        url: UrlState.url(FIELDS, view),
+        question: 'How does ' + b.brand + ' protect my login, and what isn\'t known?',
+        get: function () { return buildBankCopyText(b); }
+      })
+    ]));
   }
 
   function renderBankDetail() {
@@ -593,14 +553,14 @@
     document.title = summary.brand + ' — U.S. Bank Cybersecurity Readiness Index';
     box.hidden = false;
     box.innerHTML = '';
-    box.appendChild(el('p', { className: 'muted', text: 'Loading detailed evidence for ' + summary.brand + ' (' + regLabel(summary) + ')…' }));
+    box.appendChild(el('p', { className: 'muted', text: 'Loading detailed evidence for ' + summary.brand + ' (' + regId(summary, true) + ')…' }));
 
     loadInstitutionDetail(summary)
       .then(function (full) {
         if (token !== ACTIVE_DETAIL_TOKEN) return;
         if (!full) {
           box.innerHTML = '';
-          box.appendChild(el('p', { className: 'muted', text: 'Detailed evidence not found for ' + regLabel(summary) + '.' }));
+          box.appendChild(el('p', { className: 'muted', text: 'Detailed evidence not found for ' + regId(summary, true) + '.' }));
           return;
         }
         paintBankDetail(full);
@@ -626,6 +586,15 @@
     host.appendChild(el('button', { type: 'button', className: 'ghost small', text: 'Next →', disabled: page >= totalPages, onClick: function () { go(page + 1); } }));
   }
 
+  function openBank(b) {
+    view.tab = 'index';
+    view.bank = b.cert != null ? String(b.cert) : b.id;
+    UrlState.sync(FIELDS, view, { push: true });
+    renderAll();
+    var det = document.getElementById('bankDetail');
+    if (det && det.scrollIntoView) det.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   function renderNotBank() {
     var box = document.getElementById('notBank');
     var n = Search.notABank(view.q);
@@ -639,18 +608,9 @@
     })));
     box.appendChild(el('p', { className: 'note' }, [
       n.name + ' says: “' + n.quote + '” ',
-      el('a', { href: n.sourceUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Source ↗' }),
+      extLink(n.sourceUrl, 'Source ↗'),
       ' · ' + Dates.label('Checked', n.verifiedDate)
     ]));
-  }
-
-  function openBank(b) {
-    view.tab = 'index';
-    view.bank = bankParamFor(b);
-    UrlState.sync(FIELDS, view, { push: true });
-    renderAll();
-    var det = document.getElementById('bankDetail');
-    if (det && det.scrollIntoView) det.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function renderTable() {
@@ -659,26 +619,23 @@
     var list = filteredBanks();
     var total = list.length;
     var totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-    if (view.page > totalPages) view.page = totalPages;
-    if (view.page < 1) view.page = 1;
+    view.page = Math.max(1, Math.min(view.page, totalPages));
 
     var startIdx = (view.page - 1) * PAGE_SIZE;
     var pageItems = list.slice(startIdx, startIdx + PAGE_SIZE);
 
     var meta = document.getElementById('resultMeta');
-    if (total === 0) {
-      meta.textContent = '0 of ' + DATA.banks.length.toLocaleString('en-US') + ' U.S. institutions match the current filters.';
-    } else {
-      meta.textContent = 'Showing ' + (startIdx + 1).toLocaleString('en-US') + '–' + (startIdx + pageItems.length).toLocaleString('en-US') +
-        ' of ' + total.toLocaleString('en-US') + ' matching institutions (' + DATA.banks.length.toLocaleString('en-US') + ' total), ' + (grouped ? SORT_TEXT.login : view.sort === 'login' ? 'closest name first' : SORT_TEXT[view.sort]) + '.';
-    }
+    meta.textContent = total === 0
+      ? '0 of ' + fmtNum(DATA.banks.length) + ' U.S. institutions match the current filters.'
+      : 'Showing ' + fmtNum(startIdx + 1) + '–' + fmtNum(startIdx + pageItems.length) +
+        ' of ' + fmtNum(total) + ' matching institutions (' + fmtNum(DATA.banks.length) + ' total), ' +
+        (grouped ? SORT_TEXT.login : view.sort === 'login' ? 'closest name first' : SORT_TEXT[view.sort]) + '.';
 
     renderPager(document.getElementById('pagerTop'), view.page, totalPages);
     renderPager(document.getElementById('pagerBottom'), view.page, totalPages);
 
     var body = document.getElementById('banksBody');
     body.innerHTML = '';
-
     if (!pageItems.length) {
       body.appendChild(el('tr', null, el('td', { colspan: '4', className: 'muted', text: 'No institutions match the current filters.' })));
       return;
@@ -688,37 +645,26 @@
     var lastGroup = null;
     pageItems.forEach(function (b) {
       var open = function () { openBank(b); };
-
       var isSel = activeInst && activeInst.id === b.id;
       var codes = Login.textCodes(b);
       if (grouped && Login.group(b) !== lastGroup) {
         lastGroup = Login.group(b);
         body.appendChild(el('tr', { className: 'group-row' }, el('th', { colspan: '4', scope: 'rowgroup', text: Login.GROUPS[lastGroup] })));
       }
-      var tr = el('tr', { className: isSel ? 'selected' : '' }, [
+      body.appendChild(el('tr', { className: isSel ? 'selected' : '' }, [
         el('td', null, [
           el('button', { type: 'button', className: 'bank-name-btn', text: b.brand, onClick: open }),
-          el('span', { className: 'subline', text: regShort(b) + (b.state ? ' · ' + b.state : '') + ' · ' + b.domain + ' · ' + formatAssets(b) }),
+          el('span', { className: 'subline', text: regId(b, false) + (b.state ? ' · ' + b.state : '') + ' · ' + b.domain + ' · ' + formatAssets(b) }),
           b.notScanned ? el('span', { className: 'subline', text: b.notScanned }) : null,
           el('span', { className: 'subline entry-dates', text: 'Login info: ' + Dates.entry(b).login + ' · Website and email: ' + Dates.entry(b).scan })
         ]),
         el('td', { 'data-label': 'How you can sign in' }, [
-          el('span', { className: 'badge ' + factorBadgeClass(b.bestFactor), text: b.bestFactorShort }),
+          el('span', { className: 'badge ' + factorBadge(b.bestFactor), text: b.bestFactorShort }),
           codes ? el('span', { className: 'subline', text: 'Can you turn off text codes? ' + codes }) : null
         ]),
-        el('td', { 'data-label': 'Website and email setup' }, [
-          b.notScanned ? 'Not scanned' : b.publicHygieneScore + '%'
-        ]),
-        el('td', null, [
-          el('button', {
-            type: 'button',
-            className: isSel ? 'small' : 'ghost small',
-            text: isSel ? 'Viewing' : 'See details',
-            onClick: open
-          })
-        ])
-      ]);
-      body.appendChild(tr);
+        el('td', { 'data-label': 'Website and email setup' }, [b.notScanned ? 'Not scanned' : b.publicHygieneScore + '%']),
+        el('td', null, [el('button', { type: 'button', className: isSel ? 'small' : 'ghost small', text: isSel ? 'Viewing' : 'See details', onClick: open })])
+      ]));
     });
   }
 
@@ -732,6 +678,7 @@
         el('td', { text: a.description })
       ]));
     });
+
     var terms = document.getElementById('termsList');
     terms.innerHTML = '';
     Plain.TERMS.forEach(function (t) {
@@ -740,26 +687,17 @@
 
     var srcDiv = document.getElementById('sourcesList');
     srcDiv.innerHTML = '';
-    var ul = el('ul', { className: 'plain' });
-    Object.keys(DATA.sources || {}).forEach(function (k) {
+    srcDiv.appendChild(el('ul', { className: 'plain' }, Object.keys(DATA.sources || {}).map(function (k) {
       var s = DATA.sources[k];
-      ul.appendChild(el('li', null, [
-        el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.name }),
-        ' — License: ' + s.license
-      ]));
-    });
-    srcDiv.appendChild(ul);
+      return el('li', null, [extLink(s.url, s.name), ' — License: ' + s.license]);
+    })));
   }
 
   function syncControlsFromView() {
     document.getElementById('qInput').value = view.q || '';
-    document.getElementById('instSelect').value = view.inst;
-    document.getElementById('stateSelect').value = view.state || 'all';
-    document.getElementById('sizeSelect').value = view.size;
-    document.getElementById('typeSelect').value = view.type;
-    document.getElementById('factorSelect').value = view.factor;
-    document.getElementById('citedSelect').value = view.cited;
-    document.getElementById('sortSelect').value = view.sort;
+    FILTER_KEYS.forEach(function (k) {
+      document.getElementById(k + 'Select').value = view[k] || FIELDS[k].default;
+    });
 
     if (view.tab === 'methodology') document.title = 'Methodology & Rubric — U.S. Bank Cybersecurity Readiness Index';
     else if (view.tab === 'contribute') document.title = 'Right of Reply & Submit — U.S. Bank Cybersecurity Readiness Index';
@@ -774,9 +712,9 @@
     document.getElementById('viewContribute').hidden = view.tab !== 'contribute';
   }
 
-  /** Filters start open on a wide screen, and wherever one is in use. */
+  // Filters start open on wide screens and whenever a filter is active.
   function openFiltersIfNeeded() {
-    var used = ['inst', 'state', 'size', 'type', 'factor', 'cited', 'sort'].some(function (k) { return view[k] !== FIELDS[k].default; });
+    var used = FILTER_KEYS.some(function (k) { return view[k] !== FIELDS[k].default; });
     if (used || window.matchMedia('(min-width: 641px)').matches) document.getElementById('filters').open = true;
   }
 
@@ -790,6 +728,14 @@
     }
   }
 
+  function onFilterChange(key, value) {
+    view[key] = value;
+    view.page = 1;
+    UrlState.sync(FIELDS, view);
+    renderTable();
+    refreshIndexAiBox();
+  }
+
   function wireEvents() {
     document.querySelectorAll('nav .links a[data-tab]').forEach(function (a) {
       a.addEventListener('click', function (ev) {
@@ -801,23 +747,9 @@
       });
     });
 
-    document.getElementById('qInput').addEventListener('input', function (ev) {
-      view.q = ev.target.value;
-      view.page = 1;
-      UrlState.sync(FIELDS, view);
-      renderTable();
-      refreshIndexAiBox();
-    });
-
-    ['instSelect', 'stateSelect', 'sizeSelect', 'typeSelect', 'factorSelect', 'citedSelect', 'sortSelect'].forEach(function (id) {
-      var key = id.replace('Select', '');
-      document.getElementById(id).addEventListener('change', function (ev) {
-        view[key] = ev.target.value;
-        view.page = 1;
-        UrlState.sync(FIELDS, view);
-        renderTable();
-        refreshIndexAiBox();
-      });
+    document.getElementById('qInput').addEventListener('input', function (ev) { onFilterChange('q', ev.target.value); });
+    FILTER_KEYS.forEach(function (k) {
+      document.getElementById(k + 'Select').addEventListener('change', function (ev) { onFilterChange(k, ev.target.value); });
     });
 
     document.getElementById('resetBtn').addEventListener('click', function () {
@@ -846,19 +778,17 @@
         renderStats();
         renderKeyFindings();
         renderMethodology();
-        renderTable();
-        refreshIndexAiBox();
+        if (view.tab !== 'index') renderTable();
         document.getElementById('footerDates').textContent =
-          'Rubric v' + DATA.rubricVersion + ' · ' + DATA.stats.fdicBankCount.toLocaleString('en-US') + ' FDIC banks + ' +
-          DATA.stats.ncuaCreditUnionCount.toLocaleString('en-US') + ' NCUA credit unions · Website and email checks: ' + Dates.scanRange(DATA.banks) +
+          'Rubric v' + DATA.rubricVersion + ' · ' + fmtNum(DATA.stats.fdicBankCount) + ' FDIC banks + ' +
+          fmtNum(DATA.stats.ncuaCreditUnionCount) + ' NCUA credit unions · Website and email checks: ' + Dates.scanRange(DATA.banks) +
           ' · Open feeds updated ' + Dates.format(DATA.feedsFetchedDate) + ' · Bank pages last read ' + Dates.format(DATA.policiesAuditedDate);
         renderAll();
       })
       .catch(function (err) {
-        document.getElementById('banksBody').innerHTML = '';
-        document.getElementById('banksBody').appendChild(
-          el('tr', null, el('td', { colspan: '4', className: 'muted', text: 'Failed to load bank index data: ' + err.message }))
-        );
+        var body = document.getElementById('banksBody');
+        body.innerHTML = '';
+        body.appendChild(el('tr', null, el('td', { colspan: '4', className: 'muted', text: 'Failed to load bank index data: ' + err.message })));
       });
   }
 

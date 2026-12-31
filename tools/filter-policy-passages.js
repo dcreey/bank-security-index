@@ -1,15 +1,5 @@
 #!/usr/bin/env node
-// Stage 2: Aggressive deterministic pre-cleaner & passage filter over local cache/policy-corpus.sqlite.
-// Dramatically reduces LLM scope (~70-80% fewer passages) BEFORE touching the GPU by:
-//   1. Skipping non-U.S. / foreign-language URLs (/de/, /fr/, /es/, /ca/en/, EasyWeb) and business-only portals
-//      (/commercial, /business, /treasury, /corporate, Commercial Advantage, ACH Origination).
-//   2. Stripping cookie banners, legal footers, credit-bureau fraud-alert paragraphs, and generic scam-advice blurbs.
-//   3. Separating high-impact security controls (passkeys, hardware keys, authenticator apps, SMS fallback lock,
-//      multi-key, transfer lockdown, OAuth open banking, revocation portals, KBA recovery) from alerts-only pages
-//      (alerts-only accounted for ~52% of all passages in Top-200 testing; pass --include-alerts-only to include them).
-//   4. Building compact ±1-paragraph windows (<= 950 chars) and computing a bank-name-agnostic `templateHash`
-//      so identical vendor pages (Banno, Alkami, Q2, Kasasa, Fiserv) are only run through the LLM ONCE across 7,800+ banks!
-// Writes gitignored cache/policy-passages.jsonl. Zero npm dependencies (Node 24 node:sqlite).
+// Stage 2: Deterministic passage filter over cache/policy-corpus.sqlite -> cache/policy-passages.jsonl (standalone for extract-smoke.py).
 'use strict';
 const crypto = require('crypto');
 const fs = require('fs');
@@ -63,15 +53,16 @@ const ALERTS_CATEGORY = {
 // Paragraphs to discard before matching (boilerplate, legal disclaimers, credit-bureau fraud alerts, generic scam tips)
 const NOISE_PARA_RE = /(cookie preferences|strictly necessary cookies|third-party cookies|advertising cookies|you are leaving .* website|not responsible for the content|member fdic|equal housing lender|all rights reserved|equifax|experian|transunion|credit bureau|credit report|credit file|hawk alert|victim impact|ftc\.gov|identitytheft\.gov|easyweb|some apps and websites)/i;
 
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 function computeTemplateHash(passage, brand, domain) {
   let norm = passage.toLowerCase();
   if (brand && brand.length >= 4) {
-    const escaped = brand.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    norm = norm.replace(new RegExp(escaped, 'g'), '<BANK>');
+    norm = norm.replace(new RegExp(escapeRe(brand.toLowerCase()), 'g'), '<BANK>');
   }
   const stem = domain.split('.')[0];
   if (stem && stem.length >= 4) {
-    norm = norm.replace(new RegExp(stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '<BANK>');
+    norm = norm.replace(new RegExp(escapeRe(stem), 'g'), '<BANK>');
   }
   norm = norm.replace(/[^a-z0-9<>\s]/g, '').replace(/\s+/g, ' ').trim();
   return crypto.createHash('sha256').update(norm).digest('hex').slice(0, 16);

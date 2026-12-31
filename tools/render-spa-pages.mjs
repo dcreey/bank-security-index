@@ -1,42 +1,21 @@
 #!/usr/bin/env node
-// Stage 1d: Polite Headless Chrome renderer for JS-only Single-Page Application (SPA) security/help pages.
-// Targets ONLY:
-//   1. Pages already cached with HTTP 200 in local cache/policy-corpus.sqlite that returned tiny JS shells
-//      (< 600 chars or "enable JavaScript" / "JavaScript is required"), and
-//   2. Non-WAF zero-page Top-200 domains whose public homepage or security hub requires JS to render links.
-//
-// Strictly legitimate & passive:
-//   - Honors robots.txt and uses an honest UsefulAILab User-Agent.
-//   - NEVER attempts to bypass WAFs, anti-bot gates, or CAPTCHAs (immediately skips any Access Denied /
-//     Cloudflare / Akamai challenge page).
-//   - Zero npm dependencies: drives local Google Chrome over DevTools pipe (same architecture as test/e2e.mjs).
-//   - Stores rendered text ONLY in local gitignored cache/policy-corpus.sqlite; updates data/policy-manifest.json
-//     with factual metadata only.
-//
-// Usage:
-//   node tools/render-spa-pages.mjs [--concurrency 6] [--max-pages 400]
+// Stage 1d: Headless Chrome SPA renderer for JS-shell cached pages and non-WAF zero-page Top-200 domains (skips challenges/WAFs).
+// Usage: node tools/render-spa-pages.mjs [--concurrency 6] [--max-pages 400]
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { writeLinePerEntryJson } = require('./json-format.js');
+const {
+  DB_PATH, ROSTER_PATH, FEEDS_PATH,
+  UPSERT_PAGE_SQL, UPDATE_DOMAIN_PAGES_SQL,
+  argVal, sleep, runPool, sameSite, rankDomainsByAssets, exportManifest
+} = require('./policy-corpus.js');
 
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DB_PATH = path.join(ROOT, 'cache/policy-corpus.sqlite');
-const ROSTER_PATH = path.join(ROOT, 'data/roster.json');
-const FEEDS_PATH = path.join(ROOT, 'data/feeds.json');
-const MANIFEST_PATH = path.join(ROOT, 'data/policy-manifest.json');
-
-function argVal(flag, fallback) {
-  const i = process.argv.indexOf(flag);
-  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
-}
 const CONCURRENCY = Math.max(1, Math.min(8, parseInt(argVal('--concurrency', '6'), 10)));
 const MAX_TARGETS = parseInt(argVal('--max-pages', '400'), 10);
 const UA = 'Mozilla/5.0 (compatible; UsefulAILab-BankSecurityIndex/1.0; +https://bank-security.usefulailab.org)';
@@ -45,8 +24,6 @@ const BLOCKED_TITLE_RE = /^(?:access denied|just a moment|attention required|par
 const BLOCKED_BODY_RE = /(?:cf-turnstile|g-recaptcha|hcaptcha|verify you are human|access denied.*reference #|pardon our interruption|checking your browser before accessing)/i;
 const HIGH_SIGNAL_LINK_RE = /(passkey|fido|yubikey|security[-_]?key|two[-_]?factor|two[-_]?step|multi[-_]?factor|\/mfa\b|\/2fa\b|authenticator|authentication|security[-_]?center|online[-_]?security|digital[-_]?security|open[-_]?banking|data[-_]?sharing)/i;
 const SKIP_LINK_RE = /(\.(?:pdf|jpg|png|svg|css|js|zip)$|\/(?:business|commercial|treasury|corporate|careers|investor|locations|login|signin|sign-in|enroll|es|fr|de|ca|uk)\b)/i;
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function startChrome() {
   const chromePath = process.env.CHROME || (process.platform === 'darwin'
@@ -152,59 +129,6 @@ function startChrome() {
   return { renderUrl, close };
 }
 
-function sameSite(urlStr, domain) {
-  try {
-    const h = new URL(urlStr).hostname.toLowerCase();
-    const d = domain.toLowerCase();
-    return h === d || h.endsWith('.' + d);
-  } catch { return false; }
-}
-
-function exportManifest(db) {
-  const fetchedDate = new Date().toISOString().slice(0, 10);
-  const domRows = db.prepare('SELECT domain, fetched_date, pages_saved, waf_blocked FROM domains ORDER BY domain').all();
-  const pageStmt = db.prepare('SELECT final_url, status, etag, content_sha256, text_len, fetched_at FROM pages WHERE domain = ? ORDER BY final_url');
-  const domains = {};
-  let totalPages = 0;
-  let totalWafBlocked = 0;
-  let archivedPages = 0;
-  for (const d of domRows) {
-    const pages = pageStmt.all(d.domain).map((p) => {
-      const obj = {
-        url: p.final_url,
-        status: p.status,
-        contentSha256: p.content_sha256,
-        textLen: p.text_len,
-        fetchedDate: (p.fetched_at || d.fetched_date || fetchedDate).slice(0, 10)
-      };
-      if (p.etag && (p.etag.startsWith('archive:') || p.etag.startsWith('rendered:'))) {
-        obj.archiveSource = p.etag.startsWith('archive:') ? p.etag.slice('archive:'.length) : undefined;
-        if (p.etag.startsWith('archive:')) archivedPages++;
-      }
-      return obj;
-    });
-    totalPages += pages.length;
-    if (d.waf_blocked && pages.length === 0) totalWafBlocked++;
-    domains[d.domain] = {
-      fetchedDate: d.fetched_date,
-      pagesSaved: pages.length,
-      wafBlocked: Boolean(d.waf_blocked && pages.length === 0),
-      pages
-    };
-  }
-  writeLinePerEntryJson(MANIFEST_PATH, {
-    schemaVersion: '1.0.0',
-    updatedDate: fetchedDate,
-    note: 'Factual, non-copyrightable crawl metadata only (URLs, HTTP status, SHA-256 text hashes, byte counts, and optional public archive source). Full fetched text stays local-only in gitignored cache/policy-corpus.sqlite.',
-    domainsCrawled: domRows.length,
-    totalPagesSaved: totalPages,
-    archivedPagesSaved: archivedPages,
-    wafBlockedDomains: totalWafBlocked,
-    domains
-  });
-  return { domainsCrawled: domRows.length, totalPages, archivedPages, totalWafBlocked };
-}
-
 async function main() {
   const db = new DatabaseSync(DB_PATH);
   const roster = JSON.parse(fs.readFileSync(ROSTER_PATH, 'utf8'));
@@ -221,13 +145,7 @@ async function main() {
   `).all();
 
   // 2. Also add non-WAF zero-page Top-200 domains (homepage -> discover rendered security links)
-  const byDomain = new Map();
-  for (const inst of roster.banks) {
-    const assets = ((feeds.banks && feeds.banks[inst.id]) ? (feeds.banks[inst.id].fdic || feeds.banks[inst.id].ncua || {}).assetsThousands : 0) || 0;
-    const prev = byDomain.get(inst.domain);
-    if (!prev || assets > prev.assets) byDomain.set(inst.domain, { domain: inst.domain, assets });
-  }
-  const top200 = [...byDomain.values()].sort((a, b) => b.assets - a.assets).slice(0, 200).map((x) => x.domain);
+  const top200 = rankDomainsByAssets(roster, feeds).slice(0, 200).map((x) => x.domain);
   const havePages = new Set(db.prepare('SELECT DISTINCT domain FROM pages').all().map((r) => r.domain));
   const wafSet = new Set(db.prepare('SELECT domain FROM domains WHERE waf_blocked = 1').all().map((r) => r.domain));
   const top200NonWafZero = top200.filter((d) => !havePages.has(d) && !wafSet.has(d));
@@ -253,75 +171,51 @@ async function main() {
     return;
   }
 
-  const upsertPage = db.prepare(`
-    INSERT INTO pages(url, domain, final_url, status, content_type, etag, last_modified, content_sha256, title, raw_html, clean_text, text_len, fetched_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(url) DO UPDATE SET
-      final_url=excluded.final_url, status=excluded.status, content_type=excluded.content_type,
-      etag=excluded.etag, content_sha256=excluded.content_sha256, title=excluded.title,
-      clean_text=excluded.clean_text, text_len=excluded.text_len, fetched_at=excluded.fetched_at
-  `);
-  const updateDomain = db.prepare('UPDATE domains SET pages_saved = (SELECT COUNT(*) FROM pages WHERE domain = ?) WHERE domain = ?');
+  const upsertPage = db.prepare(UPSERT_PAGE_SQL);
+  const updateDomain = db.prepare(UPDATE_DOMAIN_PAGES_SQL);
 
   const chrome = startChrome();
-  let idx = 0;
   let done = 0;
   let improved = 0;
   let skippedBlocked = 0;
   const t0 = Date.now();
 
   try {
-    async function worker() {
-      while (idx < queue.length) {
-        const item = queue[idx++];
-        const res = await chrome.renderUrl(item.url);
-        if (res && res.body) {
-          const title = res.title || '';
-          const body = res.body;
-          if (BLOCKED_TITLE_RE.test(title) || BLOCKED_BODY_RE.test(body.slice(0, 1500))) {
-            skippedBlocked++;
-          } else {
-            // If this was a non-WAF homepage discovery, queue up to 2 rendered security links
-            if (item.discoverLinks && Array.isArray(res.links)) {
-              const secLinks = res.links
-                .filter((l) => l.href && sameSite(l.href, item.domain) && !SKIP_LINK_RE.test(l.href) && HIGH_SIGNAL_LINK_RE.test(`${l.href} ${l.text}`))
-                .slice(0, 2);
-              for (const sl of secLinks) {
-                if (!seenUrl.has(sl.href)) {
-                  seenUrl.add(sl.href);
-                  queue.push({ url: sl.href, domain: item.domain, discoverLinks: false, prevLen: 0 });
-                }
+    await runPool(queue, CONCURRENCY, async (item) => {
+      const res = await chrome.renderUrl(item.url);
+      if (res && res.body) {
+        const title = res.title || '';
+        const body = res.body;
+        if (BLOCKED_TITLE_RE.test(title) || BLOCKED_BODY_RE.test(body.slice(0, 1500))) {
+          skippedBlocked++;
+        } else {
+          if (item.discoverLinks && Array.isArray(res.links)) {
+            const secLinks = res.links
+              .filter((l) => l.href && sameSite(l.href, item.domain) && !SKIP_LINK_RE.test(l.href) && HIGH_SIGNAL_LINK_RE.test(`${l.href} ${l.text}`))
+              .slice(0, 2);
+            for (const sl of secLinks) {
+              if (!seenUrl.has(sl.href)) {
+                seenUrl.add(sl.href);
+                queue.push({ url: sl.href, domain: item.domain, discoverLinks: false, prevLen: 0 });
               }
             }
-            if (body.length >= Math.max(250, item.prevLen + 150)) {
-              const sha = crypto.createHash('sha256').update(body).digest('hex');
-              upsertPage.run(
-                item.url,
-                item.domain,
-                res.finalUrl || item.url,
-                200,
-                'text/html',
-                'rendered:chrome-spa',
-                null,
-                sha,
-                title.slice(0, 200),
-                null,
-                body,
-                body.length,
-                new Date().toISOString()
-              );
-              updateDomain.run(item.domain, item.domain);
-              improved++;
-            }
+          }
+          if (body.length >= Math.max(250, item.prevLen + 150)) {
+            const sha = crypto.createHash('sha256').update(body).digest('hex');
+            upsertPage.run(
+              item.url, item.domain, res.finalUrl || item.url, 200, 'text/html', 'rendered:chrome-spa',
+              null, sha, title.slice(0, 200), null, body, body.length, new Date().toISOString()
+            );
+            updateDomain.run(item.domain, item.domain);
+            improved++;
           }
         }
-        done++;
-        if (done % 25 === 0 || done === queue.length) {
-          console.log(`  [SPA ${done}/${queue.length}] ${((Date.now() - t0) / 1000).toFixed(1)}s | rendered=${improved} | skipped-blocked=${skippedBlocked}`);
-        }
       }
-    }
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, () => worker()));
+      done++;
+      if (done % 25 === 0 || done === queue.length) {
+        console.log(`  [SPA ${done}/${queue.length}] ${((Date.now() - t0) / 1000).toFixed(1)}s | rendered=${improved} | skipped-blocked=${skippedBlocked}`);
+      }
+    });
   } finally {
     chrome.close();
   }
